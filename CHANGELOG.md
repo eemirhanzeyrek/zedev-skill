@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-28
+
+### Added
+- **Smart Subagent Orchestration (`references/orchestration.md`)**: Tool-agnostic Orchestrator–Worker protocol for heavy multi-module tasks with complexity triage (staying single-agent on light/medium tasks to protect tokens), contract-first planning, disjoint file ownership, role-scoped minimal worker context, a mandatory main-agent review/verification gate (max 1 revision), and graceful sequential fallback across Codex, Claude Code, Antigravity, and GitHub Copilot.
+- Wired orchestration triage into `SKILL.md` and updated `README.md`.
+
 ## [1.3.1] - 2026-11-28
 
 ### Fixed
@@ -60,7 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.1.0...v1.2.0

@@ -33,6 +33,8 @@ node <skill-dir>/scripts/detect-project.mjs [project-root]
 
 Use the detected platforms (`ios`, `android`, `react-native`, `expo`, `flutter`, `web`, `backend`, `desktop`) to load **only** the relevant reference modules below. Do not load unrelated platform files.
 
+**Heavy / Multi-Module Tasks**: If the request spans 3+ independent modules/screens or parallel streams (e.g., Frontend + Backend + Tests + Audit), read `references/orchestration.md` to plan, delegate to 2–4 role-scoped subagents with disjoint file ownership (or fall back to clean sequential phases if subagents aren't available), and verify/integrate all outputs in the main agent. For light/medium tasks, work directly in one agent to save tokens.
+
 ---
 
 ## Step 2: Load Only the Relevant Modules (Progressive Disclosure)

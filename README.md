@@ -29,6 +29,8 @@
    - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, and `.zedevignore`, then helps fix issues and re-verifies.
 4. **Token-Efficient Execution (`references/token-efficiency.md`)**
    - Minimizes token burn via progressive disclosure, targeted reads, parallel turn batching, concise diffs/summaries, and 0-token script-first auditing (`--compact`).
+5. **Smart Subagent Orchestration (`references/orchestration.md`)**
+   - Automatically stays single-agent for light/medium tasks (saving tokens), and scales up to an **Orchestrator → 2–4 Parallel Workers → Main Agent Review & Integration Gate** for heavy multi-module tasks, with disjoint file ownership, role-scoped context, and graceful sequential fallback on agents without subagent support.
 
 ---
 
@@ -161,6 +163,7 @@ zedev-skill/
 ├── references/
 │   ├── prompt-refinement.md        # Intent decoding, smart defaults & rough-prompt expansion
 │   ├── token-efficiency.md         # Low-token execution, batching & 0-token script-first rules
+│   ├── orchestration.md            # Heavy-task subagent delegation, file ownership & review gate
 │   ├── design/
 │   │   ├── universal-taste.md      # Visual hierarchy, font/surface ladders, 5-sec craft audit
 │   │   ├── component-recipes.md    # Concrete recipes for nav, hero, cards, tables, paywalls, modals
