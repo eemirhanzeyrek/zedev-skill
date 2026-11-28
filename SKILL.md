@@ -1,11 +1,19 @@
 ---
 name: zedev-skill
-description: Full-lifecycle product craft skill for design, engineering, and pre-release store/web launch auditing. Use when designing UI/UX, building or refactoring features across mobile (iOS, Android, React Native, Expo, Flutter), web, desktop, or backend apps, or running a pre-submission audit before shipping to the Apple App Store, Google Play Store, or production web to catch rejection blockers, security leaks, and UX gaps and fix them.
+description: Full-lifecycle product craft skill for design, engineering, and pre-release store/web launch auditing. Automatically refines brief or rough user prompts with smart defaults and turns them into production-grade UI/UX, clean code, and rejection-free Apple App Store, Google Play, and web launches across mobile (iOS, Android, React Native, Expo, Flutter), web, desktop, and backend apps.
 ---
 
 # zedev-skill — Design, Build & Ship Without Rejections
 
 `zedev-skill` is a universal product craft and release-readiness skill. It elevates AI coding agents from generating generic output to shipping production-grade software that looks intentional, behaves reliably, and passes Apple App Store, Google Play, and web launch reviews on the first try.
+
+---
+
+## Step 0: Refine Rough Prompts & Apply Smart Defaults
+
+If the user's request is brief, casual, non-technical, or underspecified (e.g., *"add a paywall"*, *"make a clean dashboard"*, *"fix my settings page"*), read `references/prompt-refinement.md` first:
+- Silently expand the request into a complete product, UI state, security, and store-compliance brief using high-craft smart defaults.
+- Ask **at most 2–3 short questions** only when a genuine business/product blocker cannot be inferred; otherwise state your key assumptions briefly and proceed.
 
 ---
 

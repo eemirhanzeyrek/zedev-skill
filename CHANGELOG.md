@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- **Prompt Refinement & Smart Defaults (`references/prompt-refinement.md`)**: Automatically decodes brief, casual, or rough user prompts into structured product, UI state, security, and store-compliance briefs—applying high-craft smart defaults and asking at most 2–3 concise questions only for true product blockers.
+- Added **Step 0: Refine Rough Prompts & Apply Smart Defaults** to `SKILL.md` and updated `README.md`.
+
 ## [1.1.0] - 2026-11-27
 
 ### Added
@@ -38,7 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/eemirhanzeyrek/zedev-skill/releases/tag/v1.0.0

@@ -11,8 +11,11 @@
 
 ## What It Does
 
-`zedev-skill` uses **progressive disclosure** and **automatic stack detection** so your agent only loads the rules relevant to your project (iOS, Android, React Native / Expo, Flutter, Web/SaaS, Desktop, or Backend):
+`zedev-skill` uses **progressive disclosure**, **automatic prompt refinement**, and **stack detection** so even brief or rough prompts turn into complete, production-ready execution—loading only the rules relevant to your project (iOS, Android, React Native / Expo, Flutter, Web/SaaS, Desktop, or Backend):
 
+0. **Prompt Refinement & Smart Defaults**
+   - Automatically decodes brief, casual, or non-technical prompts into a complete product, UX state, security, and store-compliance brief.
+   - Applies high-craft smart defaults without interrogating the user, asking at most 2–3 concise questions only when a real business decision is ambiguous.
 1. **Design Mode (Universal Taste & UX)**
    - Enforces strong visual hierarchy, disciplined spacing (4/8px), proven font pairings, neutral light/dark surface ladders, and a 5-second visual self-audit.
    - Provides concrete component recipes (navigation, heroes, cards, KPI dashboards, data tables, paywalls, forms, modals) and eliminates generic "AI template" clichés.
@@ -151,6 +154,7 @@ zedev-skill/
 │   └── workflows/
 │       └── ci.yml                  # Automated Node test & installer verification CI
 ├── references/
+│   ├── prompt-refinement.md        # Intent decoding, smart defaults & rough-prompt expansion
 │   ├── design/
 │   │   ├── universal-taste.md      # Visual hierarchy, font/surface ladders, 5-sec craft audit
 │   │   ├── component-recipes.md    # Concrete recipes for nav, hero, cards, tables, paywalls, modals
