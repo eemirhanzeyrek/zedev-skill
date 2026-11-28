@@ -40,6 +40,8 @@
 npx skills add eemirhanzeyrek/zedev-skill
 ```
 
+> **Windows users:** Use `npx skills add eemirhanzeyrek/zedev-skill` directly in PowerShell/CMD, or run `./install.sh` via Git Bash / WSL.
+
 ### Manual / Multi-Agent Installer (`install.sh`)
 
 Clone the repository and run `./install.sh`:

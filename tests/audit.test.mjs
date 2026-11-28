@@ -136,13 +136,19 @@ test("runAudit only flags .env when not excluded by .gitignore", () => {
   }
 });
 
-test("runAudit checks Next.js App Router layout metadata and Flutter default description", () => {
+test("runAudit checks Next.js App Router layout metadata (even with nested index.html) and Flutter default description", () => {
   const nextDir = makeTempProject({
     "package.json": JSON.stringify({ dependencies: { next: "15.0.0", react: "19.0.0" } }),
+    "public/docs/index.html": "<!doctype html><html lang=\"en\"><head></head><body></body></html>",
     "app/layout.tsx": `export default function RootLayout({ children }) { return <html><body>{children}</body></html>; }`,
   });
   const flutterDir = makeTempProject({
     "pubspec.yaml": "name: my_app\ndescription: A new Flutter project.\n",
+  });
+  const monoDir = makeTempProject({
+    "package.json": JSON.stringify({ name: "my-monorepo", private: true }),
+    "apps/web/package.json": JSON.stringify({ dependencies: { next: "15.0.0" } }),
+    "apps/mobile/package.json": JSON.stringify({ dependencies: { expo: "52.0.0", "react-native": "0.76.0" } }),
   });
 
   try {
@@ -153,8 +159,15 @@ test("runAudit checks Next.js App Router layout metadata and Flutter default des
 
     const flutterReport = runAudit(flutterDir);
     assert.ok(flutterReport.findings.some((f) => f.message.includes("Default Flutter placeholder description")));
+
+    const monoDetect = detectProject(monoDir);
+    assert.ok(monoDetect.platforms.includes("web"));
+    assert.ok(monoDetect.platforms.includes("expo"));
+    assert.ok(monoDetect.platforms.includes("ios"));
+    assert.ok(monoDetect.platforms.includes("android"));
   } finally {
     fs.rmSync(nextDir, { recursive: true, force: true });
     fs.rmSync(flutterDir, { recursive: true, force: true });
+    fs.rmSync(monoDir, { recursive: true, force: true });
   }
 });

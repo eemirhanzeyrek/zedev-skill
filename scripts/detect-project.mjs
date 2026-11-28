@@ -67,6 +67,32 @@ export function detectProject(rootDir) {
     ...(pkg?.devDependencies || {}),
   };
 
+  // Monorepo support: merge dependencies from apps/* and packages/*
+  const monorepoRoots = ["apps", "packages"];
+  const detectedWorkspaces = [];
+  for (const container of monorepoRoots) {
+    const containerDir = path.join(root, container);
+    if (!fs.existsSync(containerDir)) continue;
+    let subEntries = [];
+    try {
+      subEntries = fs.readdirSync(containerDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const sub of subEntries) {
+      if (!sub.isDirectory()) continue;
+      const subPkgPath = path.join(containerDir, sub.name, "package.json");
+      const subPkg = fs.existsSync(subPkgPath) ? safeReadJson(subPkgPath) : null;
+      if (subPkg) {
+        detectedWorkspaces.push(`${container}/${sub.name}`);
+        Object.assign(allDeps, subPkg.dependencies || {}, subPkg.devDependencies || {});
+      }
+    }
+  }
+  if (detectedWorkspaces.length) {
+    signals.push(`Monorepo workspaces detected (${detectedWorkspaces.join(", ")})`);
+  }
+
   // Expo / React Native
   if (allDeps["expo"] || exists(root, "app.json") || exists(root, "app.config.js") || exists(root, "app.config.ts")) {
     const appJson = safeReadJson(path.join(root, "app.json"));

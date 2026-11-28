@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-28
+
+### Fixed
+- Fixed Next.js App Router root `layout` audit being skipped when a nested static `index.html` (e.g., `public/docs/index.html`) exists in the repository.
+
+### Added
+- Monorepo workspace detection in `scripts/detect-project.mjs` (`apps/*` and `packages/*`) so multi-app repositories automatically detect all mobile and web targets.
+- Added a Windows installation tip in `README.md` and expanded `tests/audit.test.mjs` coverage.
+
 ## [1.3.0] - 2026-11-28
 
 ### Added
@@ -51,7 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.0.1...v1.1.0

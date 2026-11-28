@@ -588,7 +588,7 @@ export function runAudit(rootDir) {
     const sitemapFile = files.find((f) => /^sitemap\.(xml|ts|js)$/i.test(path.basename(f)));
     const faviconFile = files.find((f) => /^(favicon\.|icon\.(svg|png|ico))/i.test(path.basename(f)));
     const notFoundFile = files.find((f) => /^(not-found|404)\.(tsx|jsx|ts|js|vue|svelte|astro|html)$/i.test(path.basename(f)));
-    const indexHtml = files.find((f) => path.basename(f) === "index.html");
+    const indexHtml = files.find((f) => /^(public\/)?index\.html$/i.test(rel(root, f).split(path.sep).join("/")));
 
     if (!robotsFile) {
       add("WARNING", "web-launch", "No robots.txt (or robots.ts) found", null, null, "Add robots.txt to control search engine indexing.");
@@ -606,7 +606,19 @@ export function runAudit(rootDir) {
       }
     }
 
-    if (indexHtml) {
+    if (detection.frameworks.includes("Next.js")) {
+      const nextLayout = files.find((f) => /(^|\/)(src\/)?app\/layout\.(tsx|jsx|ts|js)$/i.test(rel(root, f).split(path.sep).join("/")));
+      if (nextLayout) {
+        const layoutContent = readTextSafe(nextLayout) || "";
+        const rLayout = rel(root, nextLayout);
+        if (!/\b(export\s+const\s+metadata|export\s+(?:async\s+)?function\s+generateMetadata)\b/.test(layoutContent)) {
+          add("WARNING", "web-launch", "Next.js root layout does not export metadata or generateMetadata", rLayout, null, "Export a Next.js Metadata object (title, description, openGraph) in your root layout.");
+        }
+        if (/<html(?![^>]*\blang\s*=)/i.test(layoutContent)) {
+          add("WARNING", "web-launch", "Missing lang attribute on <html> in Next.js root layout", rLayout, null, 'Add lang="en" (or your primary locale) to <html>.');
+        }
+      }
+    } else if (indexHtml) {
       const htmlContent = readTextSafe(indexHtml) || "";
       const rHtml = rel(root, indexHtml);
       if (/<html(?![^>]*\blang\s*=)/i.test(htmlContent)) {
@@ -617,18 +629,6 @@ export function runAudit(rootDir) {
       }
       if (!/<meta[^>]+property=["']og:image["']/i.test(htmlContent)) {
         add("POLISH", "web-launch", 'Missing Open Graph <meta property="og:image"> in index.html', rHtml, null, "Add an absolute 1200x630 og:image URL for crisp social link previews.");
-      }
-    } else if (detection.frameworks.includes("Next.js")) {
-      const nextLayout = files.find((f) => /(^|\/)(src\/)?app\/layout\.(tsx|jsx|ts|js)$/i.test(rel(root, f)));
-      if (nextLayout) {
-        const layoutContent = readTextSafe(nextLayout) || "";
-        const rLayout = rel(root, nextLayout);
-        if (!/\b(export\s+const\s+metadata|export\s+(?:async\s+)?function\s+generateMetadata)\b/.test(layoutContent)) {
-          add("WARNING", "web-launch", "Next.js root layout does not export metadata or generateMetadata", rLayout, null, "Export a Next.js Metadata object (title, description, openGraph) in your root layout.");
-        }
-        if (/<html(?![^>]*\blang\s*=)/i.test(layoutContent)) {
-          add("WARNING", "web-launch", "Missing lang attribute on <html> in Next.js root layout", rLayout, null, 'Add lang="en" (or your primary locale) to <html>.');
-        }
       }
     }
 
