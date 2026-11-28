@@ -680,12 +680,25 @@ export function formatMarkdownReport(report) {
   return lines.join("\n");
 }
 
+export function formatCompactReport(report) {
+  const header = `PLATFORMS:${report.detection.platforms.join(",") || "none"} | BLOCKERS:${report.summary.blockers} WARNINGS:${report.summary.warnings} POLISH:${report.summary.polish}`;
+  if (report.findings.length === 0) {
+    return `${header}\nCLEAN: No static issues detected.`;
+  }
+  const rows = report.findings.map((f) => {
+    const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ""} ` : "";
+    return `${f.severity} [${f.category}] ${loc}${f.message}`;
+  });
+  return [header, ...rows].join("\n");
+}
+
 // CLI execution
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const args = process.argv.slice(2);
   const jsonFlag = args.includes("--json");
   const mdFlag = args.includes("--markdown") || args.includes("--md");
+  const compactFlag = args.includes("--compact");
   const targetDir = args.find((a) => !a.startsWith("-")) || process.cwd();
   const report = runAudit(targetDir);
 
@@ -693,6 +706,8 @@ if (isMain) {
     console.log(JSON.stringify(report, null, 2));
   } else if (mdFlag) {
     console.log(formatMarkdownReport(report));
+  } else if (compactFlag) {
+    console.log(formatCompactReport(report));
   } else {
     console.log(`\n=== zedev-skill Pre-Flight Audit ===`);
     console.log(`Project:    ${report.detection.root}`);

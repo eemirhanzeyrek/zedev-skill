@@ -50,11 +50,11 @@ Read these before writing or refactoring production code:
 - Security, secrets, auth & data protection baseline: `references/engineering/security-baseline.md`
 
 ### Mode 3: Pre-Flight Audit (App Store, Google Play & Web Launch)
-Run the automated scanner first to get deterministic, file-level findings:
+Run the automated scanner first (0 LLM tokens) to get deterministic, file-level findings:
 
 ```bash
-node <skill-dir>/scripts/preflight-audit.mjs [project-root]
-# Optional structured output: --json or --markdown
+node <skill-dir>/scripts/preflight-audit.mjs [project-root] --compact
+# Other formats: default (with fixes), --markdown, --json
 ```
 
 Then read only the checklists matching the detected platform(s):
@@ -95,3 +95,4 @@ Then read only the checklists matching the detected platform(s):
 - **Never fabricate compliance**: If a privacy policy URL, legal document, signing key, or store console setting does not exist, flag it clearly as a required user action instead of inventing fake URLs or dummy keys.
 - **Zero placeholder shipping**: Flag and eliminate `Lorem ipsum`, `TODO` in user-facing strings, broken asset links, hardcoded test credentials, and debug flags left enabled in release configs.
 - **Evidence-based auditing**: Every audit finding must cite a specific file, config key, or verified absence—never vague generic advice.
+- **Token economy**: Load only the reference file(s) required for the active task, batch independent searches/reads/edits in one turn, avoid re-reading unchanged files, prefer local scripts (`--compact`) over scanning whole repos via LLM context, and keep replies concise without pasting full unchanged files. For strict low-token sessions, follow `references/token-efficiency.md`.

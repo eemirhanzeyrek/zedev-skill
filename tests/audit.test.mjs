@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectProject } from "../scripts/detect-project.mjs";
-import { runAudit, formatMarkdownReport } from "../scripts/preflight-audit.mjs";
+import { runAudit, formatMarkdownReport, formatCompactReport } from "../scripts/preflight-audit.mjs";
 
 function makeTempProject(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zedev-skill-test-"));
@@ -80,6 +80,11 @@ test("runAudit flags iOS, Android, Expo, and compliance blockers", () => {
     const md = formatMarkdownReport(report);
     assert.ok(md.includes("## zedev-skill Pre-Flight Audit"));
     assert.ok(md.includes("| **BLOCKER** |"));
+
+    const compact = formatCompactReport(report);
+    assert.ok(compact.startsWith("PLATFORMS:"));
+    assert.ok(compact.includes("BLOCKER [ios-app-store]"));
+    assert.ok(!compact.includes("-> Fix:"));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

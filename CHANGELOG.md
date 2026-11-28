@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-28
+
+### Added
+- **Token Economy & Low-Cost Execution (`references/token-efficiency.md`)**: Concrete rules for progressive loading, targeted reads, parallel turn batching, concise diffs/summaries, filtered logs, and 0-token script-first auditing.
+- **`--compact` Audit Output Mode (`scripts/preflight-audit.mjs`)**: Dense single-line finding format that cuts audit output token usage by ~60–70% when fed into AI coding agents, with unit test coverage in `tests/audit.test.mjs`.
+- Wired Token Economy principles into `SKILL.md` and updated `README.md`.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
@@ -44,7 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.0.0...v1.0.1

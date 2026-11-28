@@ -24,9 +24,11 @@
    - Enforces cohesive architecture, explicit error boundaries, main-thread performance, and resource cleanup.
    - Guards against hardcoded secrets, insecure `http://`, unsafe storage, and client-side auth bypasses.
 3. **Pre-Flight Audit Mode (Store & Launch Readiness)**
-   - Runs a zero-dependency Node.js scanner (`scripts/preflight-audit.mjs`) across your codebase.
+   - Runs a zero-dependency Node.js scanner (`scripts/preflight-audit.mjs`) across your codebase (0 LLM tokens for static scanning).
    - Cross-checks Apple App Store Review Guidelines, Google Play policies, Web launch checklists, and legal/compliance rules (Sign in with Apple, Restore Purchases, `PrivacyInfo.xcprivacy`, `Info.plist` usage descriptions, Android `targetSdk` & `android:exported`, in-app Account Deletion, `robots.txt`, meta tags, secrets).
-   - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--json`, `--markdown`, and `.zedevignore`, then helps fix issues and re-verifies.
+   - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, and `.zedevignore`, then helps fix issues and re-verifies.
+4. **Token-Efficient Execution (`references/token-efficiency.md`)**
+   - Minimizes token burn via progressive disclosure, targeted reads, parallel turn batching, concise diffs/summaries, and 0-token script-first auditing (`--compact`).
 
 ---
 
@@ -104,7 +106,8 @@ node scripts/detect-project.mjs /path/to/your-app
 # Run the deterministic pre-flight audit
 node scripts/preflight-audit.mjs /path/to/your-app
 
-# Export as Markdown (great for PRs / release notes) or JSON
+# Export as ultra-compact (lowest token usage), Markdown (PRs), or JSON
+node scripts/preflight-audit.mjs /path/to/your-app --compact
 node scripts/preflight-audit.mjs /path/to/your-app --markdown
 node scripts/preflight-audit.mjs /path/to/your-app --json
 ```
@@ -155,6 +158,7 @@ zedev-skill/
 │       └── ci.yml                  # Automated Node test & installer verification CI
 ├── references/
 │   ├── prompt-refinement.md        # Intent decoding, smart defaults & rough-prompt expansion
+│   ├── token-efficiency.md         # Low-token execution, batching & 0-token script-first rules
 │   ├── design/
 │   │   ├── universal-taste.md      # Visual hierarchy, font/surface ladders, 5-sec craft audit
 │   │   ├── component-recipes.md    # Concrete recipes for nav, hero, cards, tables, paywalls, modals
