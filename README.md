@@ -1,7 +1,7 @@
 # zedev-skill
 
 [![CI](https://github.com/eemirhanzeyrek/zedev-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/eemirhanzeyrek/zedev-skill/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/eemirhanzeyrek/zedev-skill?label=release)](https://github.com/eemirhanzeyrek/zedev-skill/releases/latest)
+[![Release](https://img.shields.io/github/v/release/eemirhanzeyrek/zedev-skill?label=release&color=orange)](https://github.com/eemirhanzeyrek/zedev-skill/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Design, Build & Ship Without Rejections.**
