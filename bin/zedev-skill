@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.4.0}"
+
+usage() {
+  cat <<EOF
+zedev-skill ${VERSION} — Design, Build & Ship Without Rejections
+
+Usage:
+  zedev-skill <command> [options]
+
+Commands:
+  install [options] [targets...]     Install skill into AI agents (claude, codex, antigravity, copilot, all)
+  uninstall [options] [targets...]   Remove skill from AI agents
+  detect [dir] [--json]              Detect project platforms and frameworks
+  audit [dir] [--compact|--markdown|--json]
+                                     Run deterministic App Store / Play / Web pre-flight audit
+  path                               Print the installed skill directory path
+  -v, --version                      Print version
+  -h, --help                         Show this help message
+
+Examples:
+  zedev-skill install all
+  zedev-skill detect .
+  zedev-skill audit . --compact
+EOF
+}
+
+case "${1:-}" in
+  -v|--version)
+    echo "zedev-skill ${VERSION}"
+    ;;
+  -h|--help|"")
+    usage
+    ;;
+  install)
+    shift
+    exec "$SKILL_DIR/install.sh" "$@"
+    ;;
+  uninstall)
+    shift
+    exec "$SKILL_DIR/install.sh" --uninstall "$@"
+    ;;
+  detect)
+    shift
+    exec node "$SKILL_DIR/scripts/detect-project.mjs" "$@"
+    ;;
+  audit)
+    shift
+    exec node "$SKILL_DIR/scripts/preflight-audit.mjs" "$@"
+    ;;
+  path)
+    echo "$SKILL_DIR"
+    ;;
+  *)
+    echo "Unknown command: $1" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

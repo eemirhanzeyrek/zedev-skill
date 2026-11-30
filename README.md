@@ -36,6 +36,13 @@
 
 ## Installation
 
+### Homebrew (macOS & Linux)
+
+```bash
+brew install eemirhanzeyrek/tap/zedev-skill
+zedev-skill install all
+```
+
 ### Quick Install (Open Agent Skills CLI)
 
 ```bash
@@ -157,9 +164,12 @@ zedev-skill/
 ├── LICENSE                         # MIT License
 ├── .gitignore                      # Secret, OS, IDE & build artifact exclusions
 ├── install.sh                      # Multi-agent installer & uninstaller
+├── bin/
+│   └── zedev-skill                 # CLI entrypoint (installed via Homebrew)
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                  # Automated Node test & installer verification CI
+│       ├── ci.yml                  # Automated Node test & installer verification CI
+│       └── release.yml             # Automated GitHub Release & Homebrew tap updater
 ├── references/
 │   ├── prompt-refinement.md        # Intent decoding, smart defaults & rough-prompt expansion
 │   ├── token-efficiency.md         # Low-token execution, batching & 0-token script-first rules

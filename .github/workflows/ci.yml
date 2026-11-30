@@ -23,6 +23,7 @@ jobs:
           node --check scripts/detect-project.mjs
           node --check scripts/preflight-audit.mjs
           bash -n install.sh
+          bash -n bin/zedev-skill
 
       - name: Run zero-dependency test suite
         run: node --test tests/audit.test.mjs
