@@ -161,6 +161,7 @@ zedev-skill/
 ├── SKILL.md                        # Core router & execution rules (Agent Skills spec)
 ├── README.md                       # Documentation
 ├── CHANGELOG.md                    # Release history (Keep a Changelog)
+├── CONTRIBUTING.md                 # Contribution guidelines & local verification
 ├── LICENSE                         # MIT License
 ├── .gitignore                      # Secret, OS, IDE & build artifact exclusions
 ├── install.sh                      # Multi-agent installer & uninstaller
