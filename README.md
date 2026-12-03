@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/eemirhanzeyrek/zedev-skill?label=release&color=orange)](https://github.com/eemirhanzeyrek/zedev-skill/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+![zedev-skill — Design, Build & Ship Without Rejections](assets/banner.jpg)
+
 **Design, Build & Ship Without Rejections.**
 
 `zedev-skill` is a cross-agent, full-lifecycle product craft skill for **Codex**, **Claude Code**, **Antigravity**, and **GitHub Copilot**. It combines universal UI/UX design taste, clean engineering & security standards, and a deterministic **Pre-Flight Store & Web Launch Auditor** so you can catch App Store, Google Play, and web production blockers—and fix them—before shipping.
@@ -166,6 +168,8 @@ zedev-skill/
 ├── LICENSE                         # MIT License
 ├── .gitignore                      # Secret, OS, IDE & build artifact exclusions
 ├── install.sh                      # Multi-agent installer & uninstaller
+├── assets/
+│   └── banner.jpg                  # README hero & social preview graphic
 ├── bin/
 │   └── zedev-skill                 # CLI entrypoint (installed via Homebrew)
 ├── .github/
