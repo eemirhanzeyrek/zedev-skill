@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-VERSION="${ZEDEV_SKILL_VERSION:-1.5.0}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.6.0}"
 
 usage() {
   cat <<EOF
@@ -16,17 +16,45 @@ Commands:
   install [options] [targets...]     Install skill into AI agents (claude, codex, antigravity, copilot, all)
   uninstall [options] [targets...]   Remove skill from AI agents
   detect [dir] [--json]              Detect project platforms and frameworks
-  audit [dir] [--compact|--markdown|--json]
-                                     Run deterministic App Store / Play / Web pre-flight audit
+  audit [dir] [flags]                Run deterministic App Store / Play / Web / Backend audit
+                                     Flags: --compact, --markdown, --json, --platform <list>, --strict
+  doctor                             Check Node.js version and installed AI agent skill paths
   path                               Print the installed skill directory path
   -v, --version                      Print version
   -h, --help                         Show this help message
 
 Examples:
   zedev-skill install all
+  zedev-skill doctor
   zedev-skill detect .
   zedev-skill audit . --compact
+  zedev-skill audit . --platform ios --strict
 EOF
+}
+
+run_doctor() {
+  echo "zedev-skill doctor (${VERSION})"
+  echo "Skill Dir:   ${SKILL_DIR}"
+  if command -v node >/dev/null 2>&1; then
+    echo "Node.js:     $(node -v)"
+  else
+    echo "Node.js:     NOT FOUND (Node.js 18+ required for detect/audit scripts)"
+  fi
+  echo ""
+  echo "Global Agent Installations:"
+  check_agent() {
+    local name="$1"
+    local dir="$2"
+    if [[ -f "$dir/SKILL.md" ]]; then
+      echo "  [OK]   ${name} -> ${dir}"
+    else
+      echo "  [ ]    ${name} (not installed at ${dir})"
+    fi
+  }
+  check_agent "Claude Code " "$HOME/.claude/skills/zedev-skill"
+  check_agent "OpenAI Codex" "$HOME/.agents/skills/zedev-skill"
+  check_agent "Antigravity " "$HOME/.gemini/antigravity/skills/zedev-skill"
+  check_agent "Copilot     " "$HOME/.copilot/skills/zedev-skill"
 }
 
 case "${1:-}" in
@@ -35,6 +63,9 @@ case "${1:-}" in
     ;;
   -h|--help|"")
     usage
+    ;;
+  doctor)
+    run_doctor
     ;;
   install)
     shift

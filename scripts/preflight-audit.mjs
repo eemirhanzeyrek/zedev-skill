@@ -132,10 +132,43 @@ function findLineNumber(content, index) {
   return content.slice(0, index).split("\n").length;
 }
 
-export function runAudit(rootDir) {
+/**
+ * Zero-dependency PNG binary header check for alpha channel (colorType 4 or 6).
+ * Apple App Store Connect auto-rejects 1024x1024 AppIcons with alpha (ITMS-90717).
+ */
+export function hasPngAlpha(filePath) {
+  try {
+    const fd = fs.openSync(filePath, "r");
+    const buf = Buffer.alloc(26);
+    const bytesRead = fs.readSync(fd, buf, 0, 26, 0);
+    fs.closeSync(fd);
+    if (bytesRead < 26) return false;
+    // PNG signature: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buf[0] !== 0x89 ||
+      buf[1] !== 0x50 ||
+      buf[2] !== 0x4e ||
+      buf[3] !== 0x47 ||
+      buf[4] !== 0x0d ||
+      buf[5] !== 0x0a ||
+      buf[6] !== 0x1a ||
+      buf[7] !== 0x0a
+    ) {
+      return false;
+    }
+    const colorType = buf[25];
+    return colorType === 4 || colorType === 6;
+  } catch {
+    return false;
+  }
+}
+
+export function runAudit(rootDir, options = {}) {
   const detection = detectProject(rootDir);
   const root = detection.root;
   const platforms = new Set(detection.platforms);
+  const filter = options.platformsFilter && options.platformsFilter.size > 0 ? options.platformsFilter : null;
+  const checkPlatform = (name) => platforms.has(name) && (!filter || filter.has(name));
   const ignorePatterns = loadIgnorePatterns(root);
   const files = walkFiles(root, root, ignorePatterns);
   const findings = [];
@@ -195,6 +228,9 @@ export function runAudit(rootDir) {
   let usesLocation = false;
   let usesPhotos = false;
   let usesFaceID = false;
+  let usesMicrophone = false;
+  let usesBluetooth = false;
+  let usesContacts = false;
   let usesTrackingAds = false;
   let hasATTRequest = false;
   let hasExternalPayments = false;
@@ -354,6 +390,57 @@ export function runAudit(rootDir) {
     if (/\bLAContext\b|LocalAuthentication|expo-local-authentication|\blocal_auth\b/.test(content)) {
       usesFaceID = true;
     }
+    if (/requestRecordPermission|\bAVAudioRecorder\b|expo-av|expo-audio|react-native-audio-recorder|Audio\.requestPermissionsAsync/.test(content)) {
+      usesMicrophone = true;
+    }
+    if (/\bCBCentralManager\b|\bCBPeripheralManager\b|react-native-ble-plx|\bflutter_blue_plus\b/.test(content)) {
+      usesBluetooth = true;
+    }
+    if (/\bCNContactStore\b|expo-contacts|react-native-contacts|\bflutter_contacts\b/.test(content)) {
+      usesContacts = true;
+    }
+
+    // Backend / API security checks
+    if (!filter || filter.has("backend")) {
+      const corsMatch = /origin\s*:\s*['"]\*['"][\s\S]{0,120}credentials\s*:\s*true|credentials\s*:\s*true[\s\S]{0,120}origin\s*:\s*['"]\*['"]/i.exec(content);
+      if (corsMatch) {
+        add(
+          "BLOCKER",
+          "backend-security",
+          "Insecure CORS configuration: wildcard origin '*' combined with credentials: true",
+          rPath,
+          findLineNumber(content, corsMatch.index),
+          "Specify an explicit allowlist of trusted origins when credentials: true is enabled.",
+          "Backend CORS"
+        );
+      }
+
+      const weakJwtMatch = /jwt\.sign\s*\([^,]+,\s*['"`](?:secret|jwt[-_]?secret|my[-_]?secret|dev[-_]?secret|test[-_]?secret|changeme|password|123456)['"`]/i.exec(content);
+      if (weakJwtMatch) {
+        add(
+          "BLOCKER",
+          "backend-security",
+          "Hardcoded weak JWT signing secret detected",
+          rPath,
+          findLineNumber(content, weakJwtMatch.index),
+          "Load a strong, high-entropy signing secret from server environment variables.",
+          "Backend Auth"
+        );
+      }
+
+      const sqliMatch = /(?<!sql)`[^`\n]{0,120}\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b[^`\n]*\$\{/i.exec(content);
+      if (sqliMatch) {
+        add(
+          "WARNING",
+          "backend-security",
+          "Potential raw SQL string interpolation detected",
+          rPath,
+          findLineNumber(content, sqliMatch.index),
+          "Use parameterized queries or ORM bindings instead of template-literal interpolation to prevent SQL injection.",
+          "Backend SQLi"
+        );
+      }
+    }
 
     // ATT / Ad Tracking signals (Apple 5.1.2)
     if (/\bASIdentifierManager\b|advertisingIdentifier|react-native-google-mobile-ads|\bGADMobileAds\b|FBSDKCoreKit|expo-tracking-transparency/.test(content)) {
@@ -416,7 +503,7 @@ export function runAudit(rootDir) {
   }
 
   // 3. iOS-specific checks
-  if (platforms.has("ios")) {
+  if (checkPlatform("ios")) {
     const infoPlists = files.filter(
       (f) => path.basename(f) === "Info.plist" && !/Tests?\//i.test(rel(root, f))
     );
@@ -496,12 +583,12 @@ export function runAudit(rootDir) {
       }
     }
 
-    // Native iOS AppIcon check
+    // Native iOS AppIcon check (existence + PNG alpha channel ITMS-90717)
     const appIconContents = files.find((f) => /AppIcon\.appiconset\/Contents\.json$/i.test(rel(root, f).split(path.sep).join("/")));
     if (appIconContents) {
       const iconJson = safeReadJson(appIconContents);
-      const hasNamedIcon = Array.isArray(iconJson?.images) && iconJson.images.some((img) => Boolean(img?.filename));
-      if (!hasNamedIcon) {
+      const namedIcons = Array.isArray(iconJson?.images) ? iconJson.images.filter((img) => Boolean(img?.filename)) : [];
+      if (namedIcons.length === 0) {
         add(
           "BLOCKER",
           "ios-app-store",
@@ -511,6 +598,26 @@ export function runAudit(rootDir) {
           "Add a 1024x1024 PNG AppIcon (without transparency/alpha channel) to AppIcon.appiconset.",
           "Apple 2.1"
         );
+      } else {
+        const iconDir = path.dirname(appIconContents);
+        const checkedIcons = new Set();
+        for (const img of namedIcons) {
+          if (checkedIcons.has(img.filename)) continue;
+          checkedIcons.add(img.filename);
+          const iconPath = path.join(iconDir, img.filename);
+          if (iconPath.toLowerCase().endsWith(".png") && hasPngAlpha(iconPath)) {
+            add(
+              "BLOCKER",
+              "ios-app-store",
+              `iOS AppIcon '${img.filename}' contains an alpha channel (transparency)`,
+              rel(root, iconPath),
+              null,
+              "Flatten the PNG to RGB without an alpha channel; App Store Connect auto-rejects transparent AppIcons (ITMS-90717).",
+              "ITMS-90717"
+            );
+            break;
+          }
+        }
       }
     }
 
@@ -540,16 +647,29 @@ export function runAudit(rootDir) {
         );
       }
 
-      if (appJson.expo.icon && !fs.existsSync(path.join(root, appJson.expo.icon))) {
-        add(
-          "BLOCKER",
-          "ios-app-store",
-          `Expo icon path '${appJson.expo.icon}' does not exist on disk`,
-          "app.json",
-          null,
-          "Provide a valid 1024x1024 PNG app icon (without transparency) at the configured path.",
-          "Apple 2.1"
-        );
+      if (appJson.expo.icon) {
+        const expoIconPath = path.join(root, appJson.expo.icon);
+        if (!fs.existsSync(expoIconPath)) {
+          add(
+            "BLOCKER",
+            "ios-app-store",
+            `Expo icon path '${appJson.expo.icon}' does not exist on disk`,
+            "app.json",
+            null,
+            "Provide a valid 1024x1024 PNG app icon (without transparency) at the configured path.",
+            "Apple 2.1"
+          );
+        } else if (expoIconPath.toLowerCase().endsWith(".png") && hasPngAlpha(expoIconPath)) {
+          add(
+            "BLOCKER",
+            "ios-app-store",
+            `Expo iOS icon '${appJson.expo.icon}' contains an alpha channel (transparency)`,
+            appJson.expo.icon,
+            null,
+            "Remove transparency from your 1024x1024 PNG icon (flatten to RGB); App Store Connect rejects transparent icons (ITMS-90717).",
+            "ITMS-90717"
+          );
+        }
       }
 
       const expoPlist = appJson.expo.ios?.infoPlist;
@@ -621,6 +741,39 @@ export function runAudit(rootDir) {
           "ITMS-90683"
         );
       }
+      if (usesMicrophone && !declaredPlistKeys.has("NSMicrophoneUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Microphone / Audio recording API usage detected in code, but NSMicrophoneUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSMicrophoneUsageDescription explaining why the app records audio (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+      if (usesBluetooth && !declaredPlistKeys.has("NSBluetoothAlwaysUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Bluetooth API usage detected in code, but NSBluetoothAlwaysUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSBluetoothAlwaysUsageDescription explaining why the app uses Bluetooth (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+      if (usesContacts && !declaredPlistKeys.has("NSContactsUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Contacts API usage detected in code, but NSContactsUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSContactsUsageDescription explaining why the app accesses contacts (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
     }
 
     // ATT check (Apple 5.1.2)
@@ -688,7 +841,7 @@ export function runAudit(rootDir) {
   }
 
   // 4. Android-specific checks
-  if (platforms.has("android")) {
+  if (checkPlatform("android")) {
     const manifests = files.filter(
       (f) => path.basename(f) === "AndroidManifest.xml" && !/debug|test|androidTest/i.test(rel(root, f))
     );
@@ -737,6 +890,18 @@ export function runAudit(rootDir) {
           null,
           'Set android:allowBackup="false" or configure android:dataExtractionRules to exclude tokens and sensitive files.',
           "Play Security"
+        );
+      }
+
+      if (/android:resizeableActivity\s*=\s*"false"/i.test(content)) {
+        add(
+          "WARNING",
+          "google-play",
+          'android:resizeableActivity="false" restricts large-screen / foldable support',
+          rPath,
+          null,
+          "Allow resizable layouts on tablets and foldables to meet Google Play large-screen quality guidelines.",
+          "Play Large Screen"
         );
       }
 
@@ -864,6 +1029,19 @@ export function runAudit(rootDir) {
           "Play Signing"
         );
       }
+
+      const minifyFalseMatch = content.match(/release\s*\{[\s\S]{0,600}(?:isMinifyEnabled|minifyEnabled)\s*(?:=|\s)\s*false/);
+      if (minifyFalseMatch) {
+        add(
+          "POLISH",
+          "google-play",
+          "Code shrinking / R8 (minifyEnabled) is disabled in Android release buildType",
+          rPath,
+          findLineNumber(content, minifyFalseMatch.index),
+          "Enable minifyEnabled / isMinifyEnabled = true (with tested ProGuard rules) to shrink .aab size and harden release code.",
+          "Play Release"
+        );
+      }
     }
 
     // Expo app.json check for Android
@@ -895,7 +1073,7 @@ export function runAudit(rootDir) {
   }
 
   // 5. Mobile cross-platform compliance checks (Account Deletion, Privacy Policy, UGC Safety)
-  if (platforms.has("ios") || platforms.has("android")) {
+  if (checkPlatform("ios") || checkPlatform("android")) {
     if (hasAuthSignals && !hasDeleteAccount) {
       add(
         "WARNING",
@@ -952,7 +1130,7 @@ export function runAudit(rootDir) {
   }
 
   // 6. Web launch checks
-  if (platforms.has("web")) {
+  if (checkPlatform("web")) {
     const robotsFile = files.find((f) => /^robots\.(txt|ts|js)$/i.test(path.basename(f)));
     const sitemapFile = files.find((f) => /^sitemap\.(xml|ts|js)$/i.test(path.basename(f)));
     const faviconFile = files.find((f) => /^(favicon\.|icon\.(svg|png|ico))/i.test(path.basename(f)));
@@ -1070,8 +1248,22 @@ if (isMain) {
   const jsonFlag = args.includes("--json");
   const mdFlag = args.includes("--markdown") || args.includes("--md");
   const compactFlag = args.includes("--compact");
-  const targetDir = args.find((a) => !a.startsWith("-")) || process.cwd();
-  const report = runAudit(targetDir);
+  const strictFlag = args.includes("--strict");
+
+  let platformsFilter = null;
+  let targetDir = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--platform" && args[i + 1]) {
+      platformsFilter = new Set(args[++i].split(",").map((p) => p.trim().toLowerCase()).filter(Boolean));
+    } else if (a.startsWith("--platform=")) {
+      platformsFilter = new Set(a.slice("--platform=".length).split(",").map((p) => p.trim().toLowerCase()).filter(Boolean));
+    } else if (!a.startsWith("-") && !targetDir) {
+      targetDir = a;
+    }
+  }
+
+  const report = runAudit(targetDir || process.cwd(), { platformsFilter });
 
   if (jsonFlag) {
     console.log(JSON.stringify(report, null, 2));
@@ -1084,6 +1276,9 @@ if (isMain) {
     console.log(`Project:    ${report.detection.root}`);
     console.log(`Platforms:  ${report.detection.platforms.join(", ") || "none detected"}`);
     console.log(`Frameworks: ${report.detection.frameworks.join(", ") || "none detected"}`);
+    if (platformsFilter) {
+      console.log(`Filter:     ${[...platformsFilter].join(", ")}`);
+    }
     console.log(
       `Summary:    ${report.summary.blockers} BLOCKER | ${report.summary.warnings} WARNING | ${report.summary.polish} POLISH\n`
     );
@@ -1101,5 +1296,6 @@ if (isMain) {
     console.log("");
   }
 
-  process.exit(report.summary.blockers > 0 ? 1 : 0);
+  const shouldFail = report.summary.blockers > 0 || (strictFlag && report.summary.warnings > 0);
+  process.exit(shouldFail ? 1 : 0);
 }

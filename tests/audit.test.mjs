@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectProject } from "../scripts/detect-project.mjs";
-import { runAudit, formatMarkdownReport, formatCompactReport } from "../scripts/preflight-audit.mjs";
+import { runAudit, hasPngAlpha, formatMarkdownReport, formatCompactReport } from "../scripts/preflight-audit.mjs";
 
 function makeTempProject(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zedev-skill-test-"));
@@ -238,5 +238,75 @@ test("runAudit catches deep App Store & Google Play rejection triggers (ITMS-906
     assert.ok(compact.includes("[Play FGS]"));
   } finally {
     fs.rmSync(mobileDir, { recursive: true, force: true });
+  }
+});
+
+test("hasPngAlpha and runAudit detect ITMS-90717 PNG alpha, mic/ble/contacts, backend security & --platform filter", () => {
+  // Minimal 26-byte PNG headers: colorType 6 = RGBA (alpha), colorType 2 = RGB (no alpha)
+  const makePngHeader = (colorType) => {
+    const buf = Buffer.alloc(26, 0);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+    buf[25] = colorType;
+    return buf;
+  };
+
+  const dir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { expo: "52.0.0", express: "5.0.0" } }),
+    "app.json": JSON.stringify({
+      expo: {
+        name: "AlphaDemo",
+        icon: "./assets/icon.png",
+        ios: { bundleIdentifier: "com.acme.alphademo" },
+        android: { package: "com.acme.alphademo" },
+      },
+    }),
+    "src/Perms.swift": `
+      import AVFoundation
+      import CoreBluetooth
+      import Contacts
+      let a = AVAudioRecorder.self
+      let b = CBCentralManager()
+      let c = CNContactStore()
+    `,
+    "android/app/src/main/AndroidManifest.xml": `<manifest><application android:resizeableActivity="false"></application></manifest>`,
+    "android/app/build.gradle": `android { buildTypes { release { minifyEnabled false } } }`,
+    "server/index.js": `
+      app.use(cors({ origin: "*", credentials: true }));
+      const token = jwt.sign({ id: 1 }, "secret");
+      const q = \`SELECT * FROM users WHERE id = \${userId}\`;
+    `,
+  });
+
+  const rgbaIcon = path.join(dir, "assets/icon.png");
+  const rgbIcon = path.join(dir, "assets/icon-rgb.png");
+  fs.mkdirSync(path.dirname(rgbaIcon), { recursive: true });
+  fs.writeFileSync(rgbaIcon, makePngHeader(6));
+  fs.writeFileSync(rgbIcon, makePngHeader(2));
+
+  try {
+    assert.equal(hasPngAlpha(rgbaIcon), true);
+    assert.equal(hasPngAlpha(rgbIcon), false);
+
+    const fullReport = runAudit(dir);
+    const rules = new Set(fullReport.findings.map((f) => f.rule).filter(Boolean));
+    const messages = fullReport.findings.map((f) => f.message);
+
+    assert.ok(rules.has("ITMS-90717"), "Expected ITMS-90717 for RGBA PNG icon");
+    assert.ok(messages.some((m) => m.includes("NSMicrophoneUsageDescription")));
+    assert.ok(messages.some((m) => m.includes("NSBluetoothAlwaysUsageDescription")));
+    assert.ok(messages.some((m) => m.includes("NSContactsUsageDescription")));
+    assert.ok(rules.has("Play Large Screen"), "Expected Play Large Screen for resizeableActivity=false");
+    assert.ok(rules.has("Backend CORS"), "Expected Backend CORS for wildcard + credentials");
+    assert.ok(rules.has("Backend Auth"), "Expected Backend Auth for weak hardcoded JWT secret");
+    assert.ok(rules.has("Backend SQLi"), "Expected Backend SQLi for raw SQL template interpolation");
+
+    // Platform filter: android only should exclude iOS & backend-specific rules
+    const androidOnly = runAudit(dir, { platformsFilter: new Set(["android"]) });
+    const androidRules = new Set(androidOnly.findings.map((f) => f.rule).filter(Boolean));
+    assert.ok(androidRules.has("Play Large Screen"));
+    assert.ok(!androidRules.has("ITMS-90717"));
+    assert.ok(!androidRules.has("Backend CORS"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

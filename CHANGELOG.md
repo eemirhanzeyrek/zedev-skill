@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+### Added
+- **Zero-Dependency PNG Binary Alpha Inspection (`ITMS-90717`)**: Reads the 26-byte PNG header of native iOS `AppIcon.appiconset` and Expo `expo.icon` files to catch transparent (RGBA / Grayscale+Alpha) icons before App Store Connect auto-rejects them.
+- **Expanded `ITMS-90683` Permission Audits**: Added static cross-checks for Microphone (`NSMicrophoneUsageDescription`), Bluetooth (`NSBluetoothAlwaysUsageDescription`), and Contacts (`NSContactsUsageDescription`).
+- **Android Large-Screen & Release Checks**: Flags `android:resizeableActivity="false"` (`Play Large Screen`) and `minifyEnabled false` in Android release buildTypes (`Play Release`).
+- **Backend / API Security Audits**: Flags wildcard CORS with `credentials: true` (`Backend CORS`), hardcoded weak JWT signing secrets (`Backend Auth`), and potential raw SQL template interpolation (`Backend SQLi`).
+- **CLI Power Features**: Added `--platform <ios|android|web|backend>` filtering and `--strict` CI mode to `scripts/preflight-audit.mjs`, plus `zedev-skill doctor` in `bin/zedev-skill` to inspect Node.js and global agent installations.
+
 ## [1.5.0] - 2026-12-04
 
 ### Added
@@ -75,7 +84,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...v1.3.1

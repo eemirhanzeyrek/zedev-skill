@@ -124,6 +124,12 @@ node scripts/preflight-audit.mjs /path/to/your-app
 node scripts/preflight-audit.mjs /path/to/your-app --compact
 node scripts/preflight-audit.mjs /path/to/your-app --markdown
 node scripts/preflight-audit.mjs /path/to/your-app --json
+
+# Filter by platform or enforce strict mode in CI (fail on warnings too)
+node scripts/preflight-audit.mjs /path/to/your-app --platform ios,android --strict
+
+# If installed via Homebrew, check Node & agent installation health:
+zedev-skill doctor
 ```
 
 #### Example Audit Output
