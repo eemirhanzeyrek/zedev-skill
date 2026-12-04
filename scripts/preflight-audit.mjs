@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * zedev-skill — Deterministic Pre-Flight Store & Web Launch Auditor
- * Zero-dependency static scanner that flags App Store, Google Play, Web launch,
- * security, and compliance blockers before submission.
+ * Zero-dependency static scanner that flags Apple App Store, Google Play,
+ * Web launch, security, and compliance rejection blockers before submission.
  */
 
 import fs from "node:fs";
@@ -47,6 +47,9 @@ const SOURCE_EXTS = new Set([
   ".svelte",
   ".astro",
   ".html",
+  ".xml",
+  ".xib",
+  ".storyboard",
   ".py",
   ".rb",
   ".go",
@@ -137,8 +140,8 @@ export function runAudit(rootDir) {
   const files = walkFiles(root, root, ignorePatterns);
   const findings = [];
 
-  const add = (severity, category, message, file = null, line = null, fix = null) => {
-    findings.push({ severity, category, message, file, line, fix });
+  const add = (severity, category, message, file = null, line = null, fix = null, rule = null) => {
+    findings.push({ severity, category, rule, message, file, line, fix });
   };
 
   // 1. Committed / unignored sensitive files check
@@ -155,13 +158,14 @@ export function runAudit(rootDir) {
           `Sensitive file '${base}' is not excluded by .gitignore`,
           rPath,
           null,
-          "Add this file pattern to .gitignore and ensure it is never committed to source control."
+          "Add this file pattern to .gitignore and ensure it is never committed to source control.",
+          "Security"
         );
       }
     }
   }
 
-  // 2. Source code scan (secrets, insecure http, placeholders, compliance signals)
+  // 2. Source code scan (secrets, insecure http, placeholders, store compliance signals)
   const secretPatterns = [
     { name: "Stripe Live Secret Key", regex: /\bsk_live_[0-9a-zA-Z]{16,}\b/g, severity: "BLOCKER" },
     { name: "AWS Access Key ID", regex: /\bAKIA[0-9A-Z]{16}\b/g, severity: "BLOCKER" },
@@ -173,6 +177,7 @@ export function runAudit(rootDir) {
 
   const httpRegex = /['"`](http:\/\/(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b|10\.0\.2\.2\b|schemas\.android\.com|www\.w3\.org|ns\.adobe\.com|example\.com)[^'"`\s]+)['"`]/g;
   const loremRegex = /\blorem ipsum\b/i;
+  const placeholderCopyRegex = /['"`](?:coming soon!?|under construction!?|demo version|test mode only)['"`]/i;
 
   let totalConsoleLogs = 0;
   let hasSocialLogin = false;
@@ -181,8 +186,24 @@ export function runAudit(rootDir) {
   let hasDeleteAccount = false;
   let hasIAP = false;
   let hasRestorePurchases = false;
+  let hasTermsOfUse = false;
   let hasPrivacyPolicy = false;
   let dangerousHtmlHits = 0;
+
+  // Store rejection static signals
+  let usesCamera = false;
+  let usesLocation = false;
+  let usesPhotos = false;
+  let usesFaceID = false;
+  let usesTrackingAds = false;
+  let hasATTRequest = false;
+  let hasExternalPayments = false;
+  let externalPaymentLoc = null;
+  let hasUGC = false;
+  let hasReportContent = false;
+  let hasBlockUser = false;
+  let hasStartForeground = false;
+  let usesAndroidAds = false;
 
   for (const f of files) {
     const ext = path.extname(f).toLowerCase();
@@ -206,7 +227,8 @@ export function runAudit(rootDir) {
           `Potential ${sp.name} hardcoded in source`,
           rPath,
           findLineNumber(content, match.index),
-          "Move secret to server-side environment variables and rotate the exposed credential immediately."
+          "Move secret to server-side environment variables and rotate the exposed credential immediately.",
+          "Security"
         );
       }
     }
@@ -221,7 +243,8 @@ export function runAudit(rootDir) {
         `Plaintext HTTP URL detected (${httpMatch[1].slice(0, 60)})`,
         rPath,
         findLineNumber(content, httpMatch.index),
-        "Upgrade endpoint to HTTPS to satisfy iOS ATS, Android cleartext restrictions, and browser mixed-content rules."
+        "Upgrade endpoint to HTTPS to satisfy iOS ATS, Android cleartext restrictions, and browser mixed-content rules.",
+        "TLS"
       );
     }
 
@@ -234,8 +257,53 @@ export function runAudit(rootDir) {
         "Placeholder 'Lorem ipsum' copy found in source",
         rPath,
         findLineNumber(content, loremMatch.index),
-        "Replace placeholder copy with real production copy before submission."
+        "Replace placeholder copy with real production copy before submission.",
+        "Apple 2.1"
       );
+    }
+
+    // Unfinished UI placeholder copy
+    const placeholderMatch = placeholderCopyRegex.exec(content);
+    if (placeholderMatch) {
+      add(
+        "BLOCKER",
+        "completeness",
+        `Unfinished placeholder UI copy detected (${placeholderMatch[0]})`,
+        rPath,
+        findLineNumber(content, placeholderMatch.index),
+        "Remove 'Coming soon' / 'Under construction' / 'Demo version' copy; Apple rejects incomplete apps under Guideline 2.1.",
+        "Apple 2.1"
+      );
+    }
+
+    // Cross-platform brand references in platform-specific UI files
+    if ([".swift", ".m", ".mm", ".xib", ".storyboard"].includes(ext)) {
+      const androidMention = /['"`][^'"`\n]*\b(Google Play|Play Store|Android)\b[^'"`\n]*['"`]/i.exec(content);
+      if (androidMention) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          `Reference to '${androidMention[1]}' found in iOS-specific file`,
+          rPath,
+          findLineNumber(content, androidMention.index),
+          "Remove Android/Google Play references from iOS UI and metadata (Apple Guideline 2.3.10).",
+          "Apple 2.3.10"
+        );
+      }
+    }
+    if ([".kt", ".java"].includes(ext) || path.basename(f) === "strings.xml") {
+      const iosMention = /['"`>][^'"`<\n]*\b(App Store|iPhone)\b[^'"`<\n]*['"`<]/i.exec(content);
+      if (iosMention) {
+        add(
+          "WARNING",
+          "google-play",
+          `Reference to '${iosMention[1]}' found in Android-specific file`,
+          rPath,
+          findLineNumber(content, iosMention.index),
+          "Remove App Store / iPhone references from Android UI strings and store metadata.",
+          "Play Metadata"
+        );
+      }
     }
 
     // Debug logs count
@@ -247,7 +315,7 @@ export function runAudit(rootDir) {
       dangerousHtmlHits++;
     }
 
-    // Compliance heuristic signals
+    // Compliance & Store heuristic signals
     if (/GoogleSignin|GIDSignIn|GoogleAuthProvider|signInWithGoogle|LoginManager|FBSDKLogin|oauth.*google|sign_in_with_google/i.test(content)) {
       hasSocialLogin = true;
     }
@@ -266,8 +334,61 @@ export function runAudit(rootDir) {
     if (/restorePurchases|restoreCompletedTransactions|restore_purchases|Restore Purchases/i.test(content)) {
       hasRestorePurchases = true;
     }
+    if (/terms[-_\s]?of[-_\s]?(use|service)|Terms of Use|Terms of Service|\bEULA\b/i.test(content)) {
+      hasTermsOfUse = true;
+    }
     if (/privacy[-_\s]?policy|Privacy Policy/i.test(content)) {
       hasPrivacyPolicy = true;
+    }
+
+    // Permission API usage signals (ITMS-90683)
+    if (/\bAVCaptureDevice\b|expo-camera|react-native-vision-camera|react-native-camera|ImageSource\.camera|UIImagePickerController\.SourceType\.camera/.test(content)) {
+      usesCamera = true;
+    }
+    if (/\bCLLocationManager\b|expo-location|requestWhenInUseAuthorization|Geolocation\.getCurrentPosition|\bgeolocator\b/.test(content)) {
+      usesLocation = true;
+    }
+    if (/\bPHPhotoLibrary\b|expo-image-picker|launchImageLibrary|ImageSource\.gallery/.test(content)) {
+      usesPhotos = true;
+    }
+    if (/\bLAContext\b|LocalAuthentication|expo-local-authentication|\blocal_auth\b/.test(content)) {
+      usesFaceID = true;
+    }
+
+    // ATT / Ad Tracking signals (Apple 5.1.2)
+    if (/\bASIdentifierManager\b|advertisingIdentifier|react-native-google-mobile-ads|\bGADMobileAds\b|FBSDKCoreKit|expo-tracking-transparency/.test(content)) {
+      usesTrackingAds = true;
+    }
+    if (/requestTrackingAuthorization|requestTrackingPermissionsAsync/.test(content)) {
+      hasATTRequest = true;
+    }
+
+    // External checkout URLs (Apple 3.1.1)
+    const extPayMatch = /(checkout\.stripe\.com|stripe\.com\/pay|paypal\.com\/checkout|checkout\.paddle\.com|lemonsqueezy\.com\/checkout)/i.exec(content);
+    if (extPayMatch) {
+      hasExternalPayments = true;
+      if (!externalPaymentLoc) {
+        externalPaymentLoc = { file: rPath, line: findLineNumber(content, extPayMatch.index), provider: extPayMatch[1] };
+      }
+    }
+
+    // UGC signals (Apple 1.2 / Play UGC)
+    if (/\b(createPost|submitComment|publishPost|uploadPost|communityFeed|postComment|addComment)\b/.test(content)) {
+      hasUGC = true;
+    }
+    if (/\b(reportContent|reportPost|reportUser|flagContent)\b|Report (Content|Post|User|Abuse)/i.test(content)) {
+      hasReportContent = true;
+    }
+    if (/\b(blockUser|blockedUsers|muteUser)\b|Block User/i.test(content)) {
+      hasBlockUser = true;
+    }
+
+    // Android runtime signals
+    if (/\bstartForeground\s*\(/.test(content)) {
+      hasStartForeground = true;
+    }
+    if (/AdvertisingIdClient|react-native-google-mobile-ads|com\.google\.android\.gms\.ads|\bGADMobileAds\b/.test(content)) {
+      usesAndroidAds = true;
     }
   }
 
@@ -289,7 +410,8 @@ export function runAudit(rootDir) {
       `Found ${dangerousHtmlHits} file(s) using dangerouslySetInnerHTML or eval()`,
       null,
       null,
-      "Verify strict sanitization (e.g., DOMPurify) or replace with safe rendering to prevent XSS."
+      "Verify strict sanitization (e.g., DOMPurify) or replace with safe rendering to prevent XSS.",
+      "XSS"
     );
   }
 
@@ -299,6 +421,7 @@ export function runAudit(rootDir) {
       (f) => path.basename(f) === "Info.plist" && !/Tests?\//i.test(rel(root, f))
     );
     const hasPrivacyManifest = files.some((f) => path.basename(f) === "PrivacyInfo.xcprivacy");
+    const declaredPlistKeys = new Set();
 
     if (infoPlists.length > 0 && !hasPrivacyManifest) {
       add(
@@ -307,7 +430,8 @@ export function runAudit(rootDir) {
         "No PrivacyInfo.xcprivacy manifest found in iOS project",
         null,
         null,
-        "Add PrivacyInfo.xcprivacy declaring Required Reason APIs (e.g., NSUserDefaults, file timestamps) per Apple Guideline 5.1."
+        "Add PrivacyInfo.xcprivacy declaring Required Reason APIs (e.g., NSUserDefaults, file timestamps) per Apple Guideline 5.1.",
+        "Apple 5.1"
       );
     }
 
@@ -323,7 +447,8 @@ export function runAudit(rootDir) {
           "NSAllowsArbitraryLoads is enabled globally in Info.plist",
           rPath,
           null,
-          "Remove NSAllowsArbitraryLoads or scope exceptions strictly to specific legacy domains."
+          "Remove NSAllowsArbitraryLoads or scope exceptions strictly to specific legacy domains.",
+          "Apple ATS"
         );
       }
 
@@ -334,7 +459,20 @@ export function runAudit(rootDir) {
           "ITSAppUsesNonExemptEncryption key not set in Info.plist",
           rPath,
           null,
-          "Add ITSAppUsesNonExemptEncryption (<false/> if using only standard HTTPS/TLS) to skip manual export compliance prompts on every build."
+          "Add ITSAppUsesNonExemptEncryption (<false/> if using only standard HTTPS/TLS) to skip manual export compliance prompts on every build.",
+          "App Store Connect"
+        );
+      }
+
+      if (!/<key>(UILaunchStoryboardName|UILaunchScreen)<\/key>/i.test(content) && !platforms.has("expo")) {
+        add(
+          "WARNING",
+          "ios-app-store",
+          "Missing UILaunchStoryboardName or UILaunchScreen in Info.plist",
+          rPath,
+          null,
+          "Configure a Launch Screen storyboard or UILaunchScreen dictionary so iOS renders full-screen on all devices.",
+          "Apple 2.1"
         );
       }
 
@@ -343,6 +481,7 @@ export function runAudit(rootDir) {
       while ((m = usageRegex.exec(content)) !== null) {
         const key = m[1];
         const desc = m[2].trim();
+        declaredPlistKeys.add(key);
         if (desc.length < 15 || /needs access|permission|todo|placeholder/i.test(desc)) {
           add(
             "BLOCKER",
@@ -350,23 +489,54 @@ export function runAudit(rootDir) {
             `Info.plist permission '${key}' has an empty or overly generic description ("${desc}")`,
             rPath,
             findLineNumber(content, m.index),
-            "Write a clear, user-facing explanation of the exact feature that requires this permission (Apple Guideline 5.1.1)."
+            "Write a clear, user-facing explanation of the exact feature that requires this permission (Apple Guideline 5.1.1).",
+            "Apple 5.1.1"
           );
         }
+      }
+    }
+
+    // Native iOS AppIcon check
+    const appIconContents = files.find((f) => /AppIcon\.appiconset\/Contents\.json$/i.test(rel(root, f).split(path.sep).join("/")));
+    if (appIconContents) {
+      const iconJson = safeReadJson(appIconContents);
+      const hasNamedIcon = Array.isArray(iconJson?.images) && iconJson.images.some((img) => Boolean(img?.filename));
+      if (!hasNamedIcon) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "AppIcon.appiconset/Contents.json has no assigned icon image files",
+          rel(root, appIconContents),
+          null,
+          "Add a 1024x1024 PNG AppIcon (without transparency/alpha channel) to AppIcon.appiconset.",
+          "Apple 2.1"
+        );
       }
     }
 
     // Expo app.json deep checks for iOS
     const appJson = safeReadJson(path.join(root, "app.json"));
     if (appJson?.expo) {
-      if (!appJson.expo.ios?.bundleIdentifier) {
+      const bundleId = appJson.expo.ios?.bundleIdentifier;
+      if (!bundleId) {
         add(
           "BLOCKER",
           "ios-app-store",
           "Missing expo.ios.bundleIdentifier in app.json",
           "app.json",
           null,
-          "Set a unique reverse-DNS bundleIdentifier (e.g., com.company.appname) before building for iOS."
+          "Set a unique reverse-DNS bundleIdentifier (e.g., com.company.appname) before building for iOS.",
+          "Apple 2.1"
+        );
+      } else if (/^com\.(example|anonymous)\./i.test(bundleId)) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          `Placeholder expo.ios.bundleIdentifier '${bundleId}' cannot be shipped to the App Store`,
+          "app.json",
+          null,
+          "Replace with your own unique reverse-DNS bundle identifier.",
+          "Apple 2.1"
         );
       }
 
@@ -377,7 +547,8 @@ export function runAudit(rootDir) {
           `Expo icon path '${appJson.expo.icon}' does not exist on disk`,
           "app.json",
           null,
-          "Provide a valid 1024x1024 PNG app icon (without transparency) at the configured path."
+          "Provide a valid 1024x1024 PNG app icon (without transparency) at the configured path.",
+          "Apple 2.1"
         );
       }
 
@@ -385,6 +556,7 @@ export function runAudit(rootDir) {
       if (expoPlist && typeof expoPlist === "object") {
         for (const [key, val] of Object.entries(expoPlist)) {
           if (/^NS[A-Za-z]+UsageDescription$/.test(key)) {
+            declaredPlistKeys.add(key);
             const desc = String(val || "").trim();
             if (desc.length < 15 || /needs access|permission|todo|placeholder/i.test(desc)) {
               add(
@@ -393,12 +565,88 @@ export function runAudit(rootDir) {
                 `Expo ios.infoPlist '${key}' has an empty or generic description ("${desc}")`,
                 "app.json",
                 null,
-                "Write a specific explanation of how the app uses this permission."
+                "Write a specific explanation of how the app uses this permission.",
+                "Apple 5.1.1"
               );
             }
           }
         }
       }
+    }
+
+    // ITMS-90683: Permission APIs used in code without matching Info.plist UsageDescription
+    const hasIosConfig = infoPlists.length > 0 || Boolean(appJson?.expo);
+    if (hasIosConfig) {
+      if (usesCamera && !declaredPlistKeys.has("NSCameraUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Camera API usage detected in code, but NSCameraUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSCameraUsageDescription with a specific user-facing reason; App Store Connect auto-rejects missing purpose strings (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+      if (usesLocation && !declaredPlistKeys.has("NSLocationWhenInUseUsageDescription") && !declaredPlistKeys.has("NSLocationAlwaysAndWhenInUseUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Location API usage detected in code, but NSLocationWhenInUseUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSLocationWhenInUseUsageDescription explaining why the app needs location access (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+      if (usesPhotos && !declaredPlistKeys.has("NSPhotoLibraryUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Photo Library API usage detected in code, but NSPhotoLibraryUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSPhotoLibraryUsageDescription explaining why the app accesses photos (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+      if (usesFaceID && !declaredPlistKeys.has("NSFaceIDUsageDescription")) {
+        add(
+          "BLOCKER",
+          "ios-app-store",
+          "Face ID / LocalAuthentication usage detected in code, but NSFaceIDUsageDescription is missing from Info.plist / app.json",
+          null,
+          null,
+          "Add NSFaceIDUsageDescription explaining how biometric unlock protects user data (ITMS-90683).",
+          "ITMS-90683"
+        );
+      }
+    }
+
+    // ATT check (Apple 5.1.2)
+    if (usesTrackingAds && (!declaredPlistKeys.has("NSUserTrackingUsageDescription") || !hasATTRequest)) {
+      add(
+        "BLOCKER",
+        "ios-app-store",
+        "Ad/Tracking SDK (IDFA / AdMob / Meta) detected without complete App Tracking Transparency (NSUserTrackingUsageDescription + requestTrackingAuthorization)",
+        null,
+        null,
+        "Add NSUserTrackingUsageDescription to Info.plist and request permission via ATTrackingManager before initializing tracking SDKs (Apple Guideline 5.1.2).",
+        "Apple 5.1.2"
+      );
+    }
+
+    // External payment links on iOS (Apple 3.1.1)
+    if (hasExternalPayments && externalPaymentLoc) {
+      add(
+        "WARNING",
+        "ios-app-store",
+        `External payment checkout URL (${externalPaymentLoc.provider}) detected in iOS project`,
+        externalPaymentLoc.file,
+        externalPaymentLoc.line,
+        "Digital goods and app unlocks on iOS must use Apple StoreKit In-App Purchase unless selling physical goods/services or using an approved regional entitlement (Apple Guideline 3.1.1).",
+        "Apple 3.1.1"
+      );
     }
 
     // Cross-checks for iOS compliance
@@ -409,7 +657,8 @@ export function runAudit(rootDir) {
         "Third-party social login detected without Sign in with Apple (Apple Guideline 4.8)",
         null,
         null,
-        "Add Sign in with Apple as an equivalent login option alongside Google/Facebook/social login."
+        "Add Sign in with Apple as an equivalent login option alongside Google/Facebook/social login.",
+        "Apple 4.8"
       );
     }
 
@@ -420,7 +669,20 @@ export function runAudit(rootDir) {
         "In-App Purchases / Subscriptions detected without a 'Restore Purchases' flow (Apple Guideline 3.1.1)",
         null,
         null,
-        "Add a clearly visible, working 'Restore Purchases' button on your paywall and/or settings screen."
+        "Add a clearly visible, working 'Restore Purchases' button on your paywall and/or settings screen.",
+        "Apple 3.1.1"
+      );
+    }
+
+    if (hasIAP && !hasTermsOfUse) {
+      add(
+        "WARNING",
+        "ios-app-store",
+        "In-App Purchases / Subscriptions detected without a Terms of Use / EULA link",
+        null,
+        null,
+        "Display a functional Terms of Use (EULA) link alongside Privacy Policy on your paywall and in App Store metadata (Apple Guideline 3.1.2).",
+        "Apple 3.1.2"
       );
     }
   }
@@ -431,10 +693,16 @@ export function runAudit(rootDir) {
       (f) => path.basename(f) === "AndroidManifest.xml" && !/debug|test|androidTest/i.test(rel(root, f))
     );
 
+    let manifestHasAdId = false;
+
     for (const mf of manifests) {
       const content = readTextSafe(mf);
       if (!content) continue;
       const rPath = rel(root, mf);
+
+      if (/com\.google\.android\.gms\.permission\.AD_ID/.test(content)) {
+        manifestHasAdId = true;
+      }
 
       if (/android:debuggable\s*=\s*"true"/i.test(content)) {
         add(
@@ -443,7 +711,8 @@ export function runAudit(rootDir) {
           'android:debuggable="true" found in AndroidManifest.xml',
           rPath,
           null,
-          "Remove android:debuggable from the manifest; Gradle sets it automatically for debug builds."
+          "Remove android:debuggable from the manifest; Gradle sets it automatically for debug builds.",
+          "Play Release"
         );
       }
 
@@ -454,7 +723,20 @@ export function runAudit(rootDir) {
           'android:usesCleartextTraffic="true" enabled in main AndroidManifest.xml',
           rPath,
           null,
-          "Disable cleartext traffic in release builds and use HTTPS endpoints."
+          "Disable cleartext traffic in release builds and use HTTPS endpoints.",
+          "Play Security"
+        );
+      }
+
+      if (hasAuthSignals && /android:allowBackup\s*=\s*"true"/i.test(content)) {
+        add(
+          "WARNING",
+          "google-play",
+          'android:allowBackup="true" enabled in an app with user authentication',
+          rPath,
+          null,
+          'Set android:allowBackup="false" or configure android:dataExtractionRules to exclude tokens and sensitive files.',
+          "Play Security"
         );
       }
 
@@ -470,9 +752,23 @@ export function runAudit(rootDir) {
             `<${tagName}> with <intent-filter> is missing android:exported attribute (Android 12+ requirement)`,
             rPath,
             findLineNumber(content, compMatch.index),
-            `Explicitly declare android:exported="true" (for launchers/deep links) or android:exported="false" on <${tagName}>.`
+            `Explicitly declare android:exported="true" (for launchers/deep links) or android:exported="false" on <${tagName}>.`,
+            "Play Android 12+"
           );
         }
+      }
+
+      // Android 14+ Foreground Service Type requirement
+      if ((/android\.permission\.FOREGROUND_SERVICE\b/.test(content) || hasStartForeground) && !/android:foregroundServiceType\s*=/i.test(content)) {
+        add(
+          "BLOCKER",
+          "google-play",
+          "Foreground service usage detected without android:foregroundServiceType declared in AndroidManifest.xml (Android 14+ requirement)",
+          rPath,
+          null,
+          "Declare a specific FOREGROUND_SERVICE_* permission and matching android:foregroundServiceType on your <service> tag, plus complete the Play Console FGS declaration.",
+          "Play FGS"
+        );
       }
 
       const highRiskPerms = [
@@ -491,18 +787,32 @@ export function runAudit(rootDir) {
             `High-risk Android permission '${perm}' declared in AndroidManifest.xml`,
             rPath,
             null,
-            "Verify this permission is strictly required (prefer Android Photo Picker for media) and prepare Play Console policy declarations."
+            "Verify this permission is strictly required (prefer Android Photo Picker for media) and prepare Play Console policy declarations.",
+            "Play Permissions"
           );
         }
       }
     }
 
-    // Gradle targetSdk check
+    if (usesAndroidAds && manifests.length > 0 && !manifestHasAdId) {
+      add(
+        "WARNING",
+        "google-play",
+        "Android Ad SDK detected without explicit com.google.android.gms.permission.AD_ID declaration",
+        null,
+        null,
+        "Verify AD_ID usage in Play Console Data Safety & Advertising ID declarations (and remove AD_ID if targeting children/families).",
+        "Play Data Safety"
+      );
+    }
+
+    // Gradle targetSdk, applicationId, and release signing checks
     const gradleFiles = files.filter((f) => /^build\.gradle(\.kts)?$/.test(path.basename(f)));
     for (const gf of gradleFiles) {
       const content = readTextSafe(gf);
       if (!content) continue;
       const rPath = rel(root, gf);
+
       const targetMatch = content.match(/targetSdk(?:Version)?\s*(?:=|\s)\s*(\d+)/);
       if (targetMatch) {
         const sdk = parseInt(targetMatch[1], 10);
@@ -513,7 +823,8 @@ export function runAudit(rootDir) {
             `Android targetSdk is ${sdk} (below Google Play minimum requirements)`,
             rPath,
             findLineNumber(content, targetMatch.index),
-            "Update targetSdk to API 35 (Android 15) or newer and verify edge-to-edge behavior."
+            "Update targetSdk to API 35 (Android 15) or newer and verify edge-to-edge behavior.",
+            "Play API 35"
           );
         } else if (sdk === 34) {
           add(
@@ -522,27 +833,68 @@ export function runAudit(rootDir) {
             `Android targetSdk is ${sdk}; Google Play requires API 35+ for new releases/updates`,
             rPath,
             findLineNumber(content, targetMatch.index),
-            "Upgrade targetSdk to 35+ and test edge-to-edge WindowInsets."
+            "Upgrade targetSdk to 35+ and test edge-to-edge WindowInsets.",
+            "Play API 35"
           );
         }
+      }
+
+      const appIdMatch = content.match(/applicationId\s*(?:=|\s)\s*["'](com\.(?:example|anonymous)\.[^"']+)["']/i);
+      if (appIdMatch) {
+        add(
+          "BLOCKER",
+          "google-play",
+          `Placeholder Android applicationId '${appIdMatch[1]}' is rejected by Google Play`,
+          rPath,
+          findLineNumber(content, appIdMatch.index),
+          "Replace applicationId with your own unique reverse-DNS package name before uploading to Play Console.",
+          "Play Package ID"
+        );
+      }
+
+      const releaseBlockMatch = content.match(/release\s*\{[\s\S]{0,600}signingConfig\s*(?:=|\s)\s*signingConfigs(?:\.getByName\(["']debug["']\)|\.debug)/);
+      if (releaseBlockMatch) {
+        add(
+          "BLOCKER",
+          "google-play",
+          "Android release buildType is configured with the debug signingConfig",
+          rPath,
+          findLineNumber(content, releaseBlockMatch.index),
+          "Configure a proper release keystore (loaded from environment variables / local.properties, never committed to git).",
+          "Play Signing"
+        );
       }
     }
 
     // Expo app.json check for Android
     const appJson = safeReadJson(path.join(root, "app.json"));
-    if (appJson?.expo && !appJson.expo.android?.package) {
-      add(
-        "BLOCKER",
-        "google-play",
-        "Missing expo.android.package in app.json",
-        "app.json",
-        null,
-        "Set a unique Android package name (e.g., com.company.appname) in app.json."
-      );
+    if (appJson?.expo) {
+      const androidPkg = appJson.expo.android?.package;
+      if (!androidPkg) {
+        add(
+          "BLOCKER",
+          "google-play",
+          "Missing expo.android.package in app.json",
+          "app.json",
+          null,
+          "Set a unique Android package name (e.g., com.company.appname) in app.json.",
+          "Play Package ID"
+        );
+      } else if (/^com\.(example|anonymous)\./i.test(androidPkg)) {
+        add(
+          "BLOCKER",
+          "google-play",
+          `Placeholder expo.android.package '${androidPkg}' is rejected by Google Play`,
+          "app.json",
+          null,
+          "Replace with your own unique Android package name.",
+          "Play Package ID"
+        );
+      }
     }
   }
 
-  // 5. Mobile cross-platform compliance checks
+  // 5. Mobile cross-platform compliance checks (Account Deletion, Privacy Policy, UGC Safety)
   if (platforms.has("ios") || platforms.has("android")) {
     if (hasAuthSignals && !hasDeleteAccount) {
       add(
@@ -551,7 +903,8 @@ export function runAudit(rootDir) {
         "Account authentication detected, but no in-app Account Deletion flow was found in source",
         null,
         null,
-        "Both Apple (Guideline 5.1.1(v)) and Google Play require an in-app Account Deletion option if users can create accounts."
+        "Both Apple (Guideline 5.1.1(v)) and Google Play require an in-app Account Deletion option if users can create accounts.",
+        "Apple 5.1.1(v)"
       );
     }
     if (!hasPrivacyPolicy) {
@@ -561,7 +914,23 @@ export function runAudit(rootDir) {
         "No Privacy Policy reference found in application source",
         null,
         null,
-        "Link a live HTTPS Privacy Policy inside Settings and on Sign-up / Paywall screens."
+        "Link a live HTTPS Privacy Policy inside Settings and on Sign-up / Paywall screens.",
+        "Apple 5.1.1"
+      );
+    }
+    if (hasUGC && (!hasReportContent || !hasBlockUser)) {
+      const missing = [
+        !hasReportContent ? "Report Content" : null,
+        !hasBlockUser ? "Block User" : null,
+      ].filter(Boolean).join(" & ");
+      add(
+        "BLOCKER",
+        "compliance",
+        `User-Generated Content (UGC) detected without ${missing} mechanism(s)`,
+        null,
+        null,
+        "Apple (Guideline 1.2) and Google Play strictly require Report Content and Block User flows whenever users can post content visible to others.",
+        "Apple 1.2"
       );
     }
   }
@@ -670,11 +1039,12 @@ export function formatMarkdownReport(report) {
     return lines.join("\n");
   }
 
-  lines.push("| Severity | Category | Finding | Location |");
-  lines.push("| :--- | :--- | :--- | :--- |");
+  lines.push("| Severity | Category | Rule | Finding | Location |");
+  lines.push("| :--- | :--- | :--- | :--- | :--- |");
   for (const f of report.findings) {
     const loc = f.file ? `\`${f.file}${f.line ? `:${f.line}` : ""}\`` : "—";
-    lines.push(`| **${f.severity}** | \`${f.category}\` | ${f.message.replace(/\|/g, "\\|")} | ${loc} |`);
+    const rule = f.rule ? `\`${f.rule}\`` : "—";
+    lines.push(`| **${f.severity}** | \`${f.category}\` | ${rule} | ${f.message.replace(/\|/g, "\\|")} | ${loc} |`);
   }
   lines.push("");
   return lines.join("\n");
@@ -687,7 +1057,8 @@ export function formatCompactReport(report) {
   }
   const rows = report.findings.map((f) => {
     const loc = f.file ? `${f.file}${f.line ? `:${f.line}` : ""} ` : "";
-    return `${f.severity} [${f.category}] ${loc}${f.message}`;
+    const rule = f.rule ? `[${f.rule}] ` : "";
+    return `${f.severity} [${f.category}] ${rule}${loc}${f.message}`;
   });
   return [header, ...rows].join("\n");
 }
@@ -722,7 +1093,8 @@ if (isMain) {
     } else {
       for (const f of report.findings) {
         const loc = f.file ? ` (${f.file}${f.line ? `:${f.line}` : ""})` : "";
-        console.log(`[${f.severity}] [${f.category}] ${f.message}${loc}`);
+        const rule = f.rule ? ` [${f.rule}]` : "";
+        console.log(`[${f.severity}] [${f.category}]${rule} ${f.message}${loc}`);
         if (f.fix) console.log(`   -> Fix: ${f.fix}`);
       }
     }

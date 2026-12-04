@@ -26,9 +26,9 @@
 2. **Engineering Mode (Craft & Security)**
    - Enforces cohesive architecture, explicit error boundaries, main-thread performance, and resource cleanup.
    - Guards against hardcoded secrets, insecure `http://`, unsafe storage, and client-side auth bypasses.
-3. **Pre-Flight Audit Mode (Store & Launch Readiness)**
+3. **Pre-Flight Audit Mode (App Store & Google Play Rejection Shield)**
    - Runs a zero-dependency Node.js scanner (`scripts/preflight-audit.mjs`) across your codebase (0 LLM tokens for static scanning).
-   - Cross-checks Apple App Store Review Guidelines, Google Play policies, Web launch checklists, and legal/compliance rules (Sign in with Apple, Restore Purchases, `PrivacyInfo.xcprivacy`, `Info.plist` usage descriptions, Android `targetSdk` & `android:exported`, in-app Account Deletion, `robots.txt`, meta tags, secrets).
+   - Flags real store rejection triggers with exact policy codes: **Apple** (`ITMS-90683` missing permission usage descriptions vs. API usage, `Apple 1.2` UGC Report/Block, `Apple 2.1` placeholder copy / AppIcon / LaunchScreen, `Apple 2.3.10` Android/Play mentions, `Apple 3.1.1` external payment links & Restore Purchases, `Apple 3.1.2` EULA/Terms, `Apple 4.8` Sign in with Apple, `Apple 5.1.1(v)` Account Deletion, `Apple 5.1.2` ATT/IDFA, `PrivacyInfo.xcprivacy`), **Google Play** (`Play FGS` Android 14+ `foregroundServiceType`, `Play Package ID` `com.example.*`, `Play Signing` debug signing in release, `Play API 35`, `Play Android 12+` `android:exported`, `AD_ID` & `allowBackup`), and **Web** (`robots.txt`, Next.js/HTML metadata, secrets).
    - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, and `.zedevignore`, then helps fix issues and re-verifies.
 4. **Token-Efficient Execution (`references/token-efficiency.md`)**
    - Minimizes token burn via progressive disclosure, targeted reads, parallel turn batching, concise diffs/summaries, and 0-token script-first auditing (`--compact`).

@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-VERSION="${ZEDEV_SKILL_VERSION:-1.4.0}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.5.0}"
 
 usage() {
   cat <<EOF

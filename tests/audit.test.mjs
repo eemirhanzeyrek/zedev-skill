@@ -171,3 +171,72 @@ test("runAudit checks Next.js App Router layout metadata (even with nested index
     fs.rmSync(monoDir, { recursive: true, force: true });
   }
 });
+
+test("runAudit catches deep App Store & Google Play rejection triggers (ITMS-90683, ATT, UGC, FGS, Signing, Package ID)", () => {
+  const mobileDir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { "react-native": "0.76.0" } }),
+    "ios/App/Info.plist": `<plist><dict>
+      <key>CFBundleName</key><string>MyApp</string>
+    </dict></plist>`,
+    "ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json": JSON.stringify({ images: [{ size: "1024x1024" }] }),
+    "ios/App/HomeView.swift": `
+      import AVFoundation
+      import LocalAuthentication
+      import GoogleMobileAds
+      let msg = "Also available on Google Play"
+      let tab = "Coming soon"
+      let cam = AVCaptureDevice.self
+      let auth = LAContext()
+      let ads = GADMobileAds.sharedInstance()
+    `,
+    "src/Community.tsx": `
+      export function createPost() { return true; }
+      export const checkout = "https://checkout.stripe.com/c/pay/cs_123";
+    `,
+    "android/app/src/main/AndroidManifest.xml": `<manifest>
+      <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+      <application android:allowBackup="true">
+        <service android:name=".SyncService" />
+      </application>
+    </manifest>`,
+    "android/app/build.gradle": `
+      android {
+        defaultConfig {
+          applicationId "com.example.myapp"
+          targetSdkVersion 35
+        }
+        buildTypes {
+          release {
+            signingConfig signingConfigs.debug
+          }
+        }
+      }
+    `,
+    "android/app/src/main/res/values/strings.xml": `<resources><string name="promo">Download on App Store</string></resources>`,
+  });
+
+  try {
+    const report = runAudit(mobileDir);
+    const rules = new Set(report.findings.map((f) => f.rule).filter(Boolean));
+    const messages = report.findings.map((f) => f.message);
+
+    assert.ok(rules.has("ITMS-90683"), "Expected ITMS-90683 for missing Camera/FaceID usage descriptions");
+    assert.ok(messages.some((m) => m.includes("NSCameraUsageDescription")));
+    assert.ok(messages.some((m) => m.includes("NSFaceIDUsageDescription")));
+    assert.ok(rules.has("Apple 5.1.2"), "Expected Apple 5.1.2 for missing ATT");
+    assert.ok(rules.has("Apple 2.3.10"), "Expected Apple 2.3.10 for Google Play reference in Swift");
+    assert.ok(rules.has("Apple 2.1"), "Expected Apple 2.1 for Coming soon & empty AppIcon");
+    assert.ok(rules.has("Apple 3.1.1"), "Expected Apple 3.1.1 for external Stripe checkout");
+    assert.ok(rules.has("Apple 1.2"), "Expected Apple 1.2 for UGC without Report & Block");
+    assert.ok(rules.has("Play FGS"), "Expected Play FGS for missing foregroundServiceType");
+    assert.ok(rules.has("Play Package ID"), "Expected Play Package ID for com.example.*");
+    assert.ok(rules.has("Play Signing"), "Expected Play Signing for debug signingConfig in release");
+    assert.ok(rules.has("Play Metadata"), "Expected Play Metadata for App Store reference in strings.xml");
+
+    const compact = formatCompactReport(report);
+    assert.ok(compact.includes("[ITMS-90683]"));
+    assert.ok(compact.includes("[Play FGS]"));
+  } finally {
+    fs.rmSync(mobileDir, { recursive: true, force: true });
+  }
+});

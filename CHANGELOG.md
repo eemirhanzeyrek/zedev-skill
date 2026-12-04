@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-04
+
+### Added
+- **App Store & Google Play Rejection Shield (`scripts/preflight-audit.mjs`)**:
+  - **Exact store policy/rule codes** on findings (`ITMS-90683`, `Apple 1.2`, `Apple 2.1`, `Apple 2.3.10`, `Apple 3.1.1`, `Apple 3.1.2`, `Apple 4.8`, `Apple 5.1.1(v)`, `Apple 5.1.2`, `Play FGS`, `Play Package ID`, `Play Signing`, `Play API 35`, `Play Android 12+`, `Play Data Safety`, `Play Metadata`) across default, `--compact`, `--markdown`, and `--json` outputs.
+  - **Apple App Store checks**: Code-vs-`Info.plist` missing permission purpose strings (`ITMS-90683` for Camera, Location, Photo Library, Face ID), App Tracking Transparency (`Apple 5.1.2` for AdMob/IDFA/Meta SDK), UGC safety (`Apple 1.2` Report Content + Block User), external checkout URLs (`Apple 3.1.1`), IAP Terms of Use/EULA (`Apple 3.1.2`), Android/Google Play references in iOS files (`Apple 2.3.10`), unfinished UI placeholder strings (`"Coming soon"`, `"Under construction"`, `"Demo version"`), native `AppIcon.appiconset` & `UILaunchScreen` checks, and placeholder `com.example.*` Expo bundle IDs.
+  - **Google Play checks**: Android 14+ missing `android:foregroundServiceType` (`Play FGS`), forbidden `com.example.*` / `com.anonymous.*` `applicationId` & Expo package names (`Play Package ID`), debug `signingConfig` left in `release` buildType (`Play Signing`), `android:allowBackup="true"` with auth (`Play Security`), Android Ad SDK `AD_ID` check (`Play Data Safety`), and iOS/App Store mentions in Android files (`Play Metadata`).
+- **Homebrew CLI & Automated Release Pipeline**: Added `bin/zedev-skill`, `.github/workflows/release.yml` (auto GitHub Release from `CHANGELOG.md` + auto `homebrew-tap` formula sync), `CONTRIBUTING.md`, README hero banner, and comprehensive `v1.5.0` store rejection unit tests in `tests/audit.test.mjs`.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
@@ -66,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.2.0...v1.3.0
