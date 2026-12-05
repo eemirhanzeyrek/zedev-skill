@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-05
+
+### Added
+- Secret scanner detection for **GitHub Fine-Grained PATs** (`github_pat_...`) and **Slack Tokens** (`xoxb-` / `xoxp-`) in `scripts/preflight-audit.mjs` with unit test coverage.
+- Documented `--platform` and `--strict` flags in `SKILL.md` so agents can run scoped audits on multi-platform projects.
+- Added `.zedevignore` for clean self-auditing of the `zedev-skill` repository.
+
 ## [1.6.0] - 2026-12-04
 
 ### Added
@@ -84,7 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-Agent Installer (`install.sh`)**: Global and `--project` install/uninstall support for Claude Code, Codex, Antigravity, and GitHub Copilot.
 - **Tests & CI (`tests/audit.test.mjs`, `.github/workflows/ci.yml`)**: Zero-dependency `node:test` verification suite and automated GitHub Actions CI.
 
-[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/eemirhanzeyrek/zedev-skill/compare/v1.3.1...v1.4.0

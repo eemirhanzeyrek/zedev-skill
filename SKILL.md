@@ -56,7 +56,7 @@ Run the automated scanner first (0 LLM tokens) to get deterministic, file-level 
 
 ```bash
 node <skill-dir>/scripts/preflight-audit.mjs [project-root] --compact
-# Other formats: default (with fixes), --markdown, --json
+# Formats: default (with fixes), --markdown, --json | Filters: --platform ios,android | CI: --strict
 ```
 
 Then read only the checklists matching the detected platform(s):

@@ -274,6 +274,8 @@ test("hasPngAlpha and runAudit detect ITMS-90717 PNG alpha, mic/ble/contacts, ba
       app.use(cors({ origin: "*", credentials: true }));
       const token = jwt.sign({ id: 1 }, "secret");
       const q = \`SELECT * FROM users WHERE id = \${userId}\`;
+      const gh = "${["github", "_pat_", "11ABCDEF0123456789_exampletokenvalue"].join("")}";
+      const slack = "${["xoxb", "123456789012", "123456789012", "abcdefghijklmnop"].join("-")}";
     `,
   });
 
@@ -299,6 +301,8 @@ test("hasPngAlpha and runAudit detect ITMS-90717 PNG alpha, mic/ble/contacts, ba
     assert.ok(rules.has("Backend CORS"), "Expected Backend CORS for wildcard + credentials");
     assert.ok(rules.has("Backend Auth"), "Expected Backend Auth for weak hardcoded JWT secret");
     assert.ok(rules.has("Backend SQLi"), "Expected Backend SQLi for raw SQL template interpolation");
+    assert.ok(messages.some((m) => m.includes("GitHub Fine-Grained Token")));
+    assert.ok(messages.some((m) => m.includes("Slack Token")));
 
     // Platform filter: android only should exclude iOS & backend-specific rules
     const androidOnly = runAudit(dir, { platformsFilter: new Set(["android"]) });

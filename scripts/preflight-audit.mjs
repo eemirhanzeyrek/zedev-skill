@@ -203,6 +203,8 @@ export function runAudit(rootDir, options = {}) {
     { name: "Stripe Live Secret Key", regex: /\bsk_live_[0-9a-zA-Z]{16,}\b/g, severity: "BLOCKER" },
     { name: "AWS Access Key ID", regex: /\bAKIA[0-9A-Z]{16}\b/g, severity: "BLOCKER" },
     { name: "GitHub Personal Access Token", regex: /\bghp_[0-9a-zA-Z]{30,}\b/g, severity: "BLOCKER" },
+    { name: "GitHub Fine-Grained Token", regex: /\bgithub_pat_[0-9a-zA-Z_]{20,}\b/g, severity: "BLOCKER" },
+    { name: "Slack Token", regex: /\bxox[bp]-[0-9a-zA-Z-]{20,}\b/g, severity: "BLOCKER" },
     { name: "Private Key Block", regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g, severity: "BLOCKER" },
     { name: "OpenAI / Anthropic Secret Key", regex: /\b(?:sk-ant-[a-zA-Z0-9\-_]{20,}|sk-proj-[a-zA-Z0-9\-_]{20,})\b/g, severity: "BLOCKER" },
     { name: "Hardcoded Google API Key", regex: /\bAIza[0-9A-Za-z\-_]{35}\b/g, severity: "WARNING" },
