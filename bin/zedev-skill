@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-VERSION="${ZEDEV_SKILL_VERSION:-1.8.0}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.9.0}"
 
 usage() {
   cat <<EOF
@@ -17,7 +17,7 @@ Commands:
   uninstall [options] [targets...]   Remove skill from AI agents
   detect [dir] [--json]              Detect project platforms and frameworks
   audit [dir] [flags]                Run deterministic App Store / Play / Web / Backend audit
-                                     Flags: --compact, --markdown, --json, --platform <list>, --strict
+                                     Flags: --compact, --markdown, --json, --sarif, --platform <list>, --strict
   doctor                             Check Node.js version and installed AI agent skill paths
   path                               Print the installed skill directory path
   -v, --version                      Print version

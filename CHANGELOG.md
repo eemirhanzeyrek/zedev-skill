@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-17
+
+### Added
+- **Rule-Level Suppression (`.zedevrc.json` & Inline `zedev-ignore`)**: Support `disabledRules` in `.zedevrc.json` and inline `// zedev-ignore: <RULE>` (or bare `zedev-ignore`) comments on the same or previous line.
+- **SARIF 2.1.0 Output (`--sarif`)**: Added `--sarif` flag to `scripts/preflight-audit.mjs` and `zedev-skill audit` for GitHub Code Scanning and CI/CD integration.
+
 ## [1.8.0] - 2026-12-17
 
 ### Added

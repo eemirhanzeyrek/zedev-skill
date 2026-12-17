@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectProject } from "../scripts/detect-project.mjs";
-import { runAudit, hasPngAlpha, formatMarkdownReport, formatCompactReport } from "../scripts/preflight-audit.mjs";
+import { runAudit, hasPngAlpha, formatMarkdownReport, formatCompactReport, formatSarifReport } from "../scripts/preflight-audit.mjs";
 
 function makeTempProject(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zedev-skill-test-"));
@@ -356,5 +356,39 @@ test("runAudit detects Android cleartext/16KB native libs and Web security heade
     fs.rmSync(androidDir, { recursive: true, force: true });
     fs.rmSync(webBadDir, { recursive: true, force: true });
     fs.rmSync(webGoodDir, { recursive: true, force: true });
+  }
+});
+
+test("runAudit supports .zedevrc.json disabledRules, inline zedev-ignore, and --sarif output", () => {
+  const dir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { next: "14.2.0", react: "18.2.0" } }),
+    "next.config.mjs": `export default { reactStrictMode: true };`,
+    ".zedevrc.json": JSON.stringify({ disabledRules: ["Web Security"] }),
+    "src/db.js": [
+      "// zedev-ignore: Backend SQLi",
+      "const q1 = `SELECT * FROM users WHERE id = ${id}`;",
+      "const url = 'http://insecure.example.org/api'; // zedev-ignore: TLS",
+      "const secret = 'github_pat_1234567890abcdefghijklmnop';",
+    ].join("\n"),
+  });
+
+  try {
+    const report = runAudit(dir);
+    const rules = new Set(report.findings.map((f) => f.rule).filter(Boolean));
+    assert.ok(!rules.has("Web Security"), "Expected Web Security to be disabled via .zedevrc.json");
+    assert.ok(!rules.has("Backend SQLi"), "Expected Backend SQLi to be suppressed via previous-line zedev-ignore");
+    assert.ok(!rules.has("TLS"), "Expected TLS to be suppressed via same-line zedev-ignore");
+    assert.ok(rules.has("Security"), "Expected unsuppressed Security finding to remain");
+
+    const sarif = formatSarifReport(report);
+    assert.equal(sarif.version, "2.1.0");
+    assert.equal(sarif.runs[0].tool.driver.name, "zedev-skill");
+    const secResult = sarif.runs[0].results.find((r) => r.ruleId === "Security");
+    assert.ok(secResult, "Expected Security result in SARIF output");
+    assert.equal(secResult.level, "error");
+    assert.equal(secResult.locations[0].physicalLocation.artifactLocation.uri, "src/db.js");
+    assert.equal(secResult.locations[0].physicalLocation.region.startLine, 4);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

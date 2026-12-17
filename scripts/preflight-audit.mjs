@@ -8,7 +8,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectProject } from "./detect-project.mjs";
-import { hasPngAlpha, loadIgnorePatterns, walkFiles } from "./audits/common.mjs";
+import { hasPngAlpha, isLineSuppressed, loadConfig, loadIgnorePatterns, readTextSafe, walkFiles } from "./audits/common.mjs";
 import { auditSourceAndSecrets } from "./audits/source-scan.mjs";
 import { auditIos } from "./audits/ios.mjs";
 import { auditAndroid } from "./audits/android.mjs";
@@ -24,10 +24,20 @@ export function runAudit(rootDir, options = {}) {
   const filter = options.platformsFilter && options.platformsFilter.size > 0 ? options.platformsFilter : null;
   const checkPlatform = (name) => platforms.has(name) && (!filter || filter.has(name));
   const ignorePatterns = loadIgnorePatterns(root);
+  const config = loadConfig(root);
   const files = walkFiles(root, root, ignorePatterns);
+  const fileTextCache = new Map();
   const findings = [];
 
   const add = (severity, category, message, file = null, line = null, fix = null, rule = null) => {
+    if (rule && config.disabledRules.has(rule.toLowerCase())) return;
+    if (file && line) {
+      const fullPath = path.join(root, file);
+      if (!fileTextCache.has(fullPath)) {
+        fileTextCache.set(fullPath, readTextSafe(fullPath));
+      }
+      if (isLineSuppressed(fileTextCache.get(fullPath), line, rule)) return;
+    }
     findings.push({ severity, category, rule, message, file, line, fix });
   };
 
@@ -124,11 +134,58 @@ export function formatCompactReport(report) {
   return [header, ...rows].join("\n");
 }
 
+export function formatSarifReport(report) {
+  const levelMap = { BLOCKER: "error", WARNING: "warning", POLISH: "note" };
+  const rulesMap = new Map();
+  const results = report.findings.map((f) => {
+    const ruleId = f.rule || f.category;
+    if (!rulesMap.has(ruleId)) {
+      rulesMap.set(ruleId, {
+        id: ruleId,
+        shortDescription: { text: f.rule ? `${f.rule} (${f.category})` : f.category },
+      });
+    }
+    const result = {
+      ruleId,
+      level: levelMap[f.severity] || "warning",
+      message: { text: f.fix ? `${f.message} — Fix: ${f.fix}` : f.message },
+    };
+    if (f.file) {
+      const physicalLocation = {
+        artifactLocation: { uri: f.file.split(path.sep).join("/") },
+      };
+      if (f.line) {
+        physicalLocation.region = { startLine: f.line };
+      }
+      result.locations = [{ physicalLocation }];
+    }
+    return result;
+  });
+
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "zedev-skill",
+            informationUri: "https://github.com/eemirhanzeyrek/zedev-skill",
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+      },
+    ],
+  };
+}
+
 // CLI execution
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const args = process.argv.slice(2);
   const jsonFlag = args.includes("--json");
+  const sarifFlag = args.includes("--sarif");
   const mdFlag = args.includes("--markdown") || args.includes("--md");
   const compactFlag = args.includes("--compact");
   const strictFlag = args.includes("--strict");
@@ -150,6 +207,8 @@ if (isMain) {
 
   if (jsonFlag) {
     console.log(JSON.stringify(report, null, 2));
+  } else if (sarifFlag) {
+    console.log(JSON.stringify(formatSarifReport(report), null, 2));
   } else if (mdFlag) {
     console.log(formatMarkdownReport(report));
   } else if (compactFlag) {

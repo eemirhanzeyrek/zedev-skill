@@ -123,6 +123,42 @@ export function findLineNumber(content, index) {
   return content.slice(0, index).split("\n").length;
 }
 
+export function loadConfig(root) {
+  const cfgPath = path.join(root, ".zedevrc.json");
+  if (!fs.existsSync(cfgPath)) return { disabledRules: new Set() };
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+    const disabled = Array.isArray(parsed?.disabledRules)
+      ? parsed.disabledRules.map((r) => String(r).trim().toLowerCase()).filter(Boolean)
+      : [];
+    return { disabledRules: new Set(disabled) };
+  } catch {
+    return { disabledRules: new Set() };
+  }
+}
+
+export function isLineSuppressed(content, lineNumber, rule) {
+  if (!content || !lineNumber || lineNumber < 1) return false;
+  const lines = content.split(/\r?\n/);
+  const candidates = [lines[lineNumber - 1]];
+  if (lineNumber > 1) candidates.push(lines[lineNumber - 2]);
+
+  for (const lineText of candidates) {
+    if (!lineText) continue;
+    const match = /zedev-ignore(?:\s*:\s*([^*\r\n]+))?/i.exec(lineText);
+    if (!match) continue;
+    const rawRules = match[1] ? match[1].replace(/-->$/, "").trim() : "";
+    if (!rawRules) return true;
+    if (!rule) continue;
+    const allowed = rawRules
+      .split(",")
+      .map((r) => r.trim().toLowerCase())
+      .filter(Boolean);
+    if (allowed.includes(rule.toLowerCase())) return true;
+  }
+  return false;
+}
+
 /**
  * Zero-dependency PNG binary header check for alpha channel (colorType 4 or 6).
  * Apple App Store Connect auto-rejects 1024x1024 AppIcons with alpha (ITMS-90717).
