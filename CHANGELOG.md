@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-17
+
+### Added
+- **Desktop Launch Audit Checklist (`references/audit/desktop-launch.md`)**: Pre-release checklist for Electron & Tauri covering macOS Developer ID signing, Hardened Runtime & notarization, Windows Authenticode signing, Electron/Tauri security baselines, and signed HTTPS auto-updaters.
+- **Backend Production Launch Checklist (`references/audit/backend-launch.md`)**: Production readiness checklist covering server-side authn/authz, rate limiting, `/health` & `/ready` endpoints, graceful shutdown, backward-compatible migrations, structured logging, and backups.
+- **Verification Gates in `SKILL.md`**: Added mobile (`375px`) + desktop light/dark visual verification in Design Mode, a mandatory **Done Gate** (type-check, lint, build, tests, and preflight audit) in Engineering Mode, and wired `desktop-launch.md` and `backend-launch.md` into Mode 3 progressive disclosure.
+
 ## [1.6.1] - 2026-12-05
 
 ### Added

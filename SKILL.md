@@ -63,6 +63,8 @@ Then read only the checklists matching the detected platform(s):
 - Apple App Store Review Guidelines & rejection blockers: `references/audit/ios-app-store.md`
 - Google Play policies & technical requirements: `references/audit/google-play.md`
 - Web / SaaS production launch checklist (SEO, CWV, headers): `references/audit/web-launch.md`
+- Desktop (Electron / Tauri) notarization, signing & security checklist: `references/audit/desktop-launch.md`
+- Backend / API production launch checklist (auth, rate limits, health, migrations): `references/audit/backend-launch.md`
 - Cross-platform legal, privacy, IAP & account deletion compliance: `references/audit/compliance-legal.md`
 
 ---
@@ -74,12 +76,14 @@ Then read only the checklists matching the detected platform(s):
 - Avoid generic "AI template" aesthetics (gratuitous purple-blue gradients, neon glow cards, overcrowded bento grids, low-contrast text, placeholder copy).
 - Implement **all** real UI states: default, loading (skeleton/progress), empty, error (with recovery action), and offline where applicable.
 - Respect platform conventions: safe areas, dynamic type / font scaling, minimum touch targets (44pt iOS / 48dp Android), keyboard avoidance, and dark/light mode parity.
+- When browser or preview tools are available, verify the rendered UI across mobile (`375px`) and desktop viewports in both light and dark modes to confirm zero overflow, clipped text, or contrast regressions.
 
 ### In Engineering Mode
 - Keep modules cohesive, small, and easy to delete or replace. Avoid speculative abstractions.
 - Handle failures explicitly at boundaries (network, storage, permissions, external APIs); never swallow errors silently.
 - Never hardcode secrets, API keys, private tokens, or insecure `http://` endpoints.
 - Optimize for perceived performance first: avoid blocking the main thread, paginate lists, clean up listeners/timers, and memoize only where measured or structurally necessary.
+- **Done Gate**: Before declaring work complete, run the project's type-checker, linter, build, and relevant tests (plus `scripts/preflight-audit.mjs --compact` when touching release-sensitive code) and verify zero regressions.
 
 ### In Pre-Flight Audit Mode
 1. **Scan deterministically** using `scripts/preflight-audit.mjs` and inspect the actual project manifests, configs, and source files.
