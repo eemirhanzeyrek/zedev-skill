@@ -20,6 +20,8 @@ Targets:
   codex         OpenAI Codex (~/.agents/skills or ./.agents/skills)
   antigravity   Google Antigravity (~/.gemini/antigravity/skills or ./.agents/skills)
   copilot       GitHub Copilot (~/.copilot/skills or ./.github/skills)
+  cursor        Cursor (~/.cursor/skills or ./.cursor/skills)
+  windsurf      Windsurf (~/.codeium/windsurf/skills or ./.windsurf/skills)
   all           All supported agents (default if no target given)
 
 Options:
@@ -44,7 +46,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --project)
       SCOPE="project"
-      if [[ $# -gt 1 && ! "$2" =~ ^- && "$2" != "claude" && "$2" != "codex" && "$2" != "antigravity" && "$2" != "copilot" && "$2" != "all" ]]; then
+      if [[ $# -gt 1 && ! "$2" =~ ^- && "$2" != "claude" && "$2" != "codex" && "$2" != "antigravity" && "$2" != "copilot" && "$2" != "cursor" && "$2" != "windsurf" && "$2" != "all" ]]; then
         PROJECT_DIR="$2"
         shift 2
       else
@@ -59,7 +61,7 @@ while [[ $# -gt 0 ]]; do
       usage
       exit 0
       ;;
-    claude|codex|antigravity|copilot|all)
+    claude|codex|antigravity|copilot|cursor|windsurf|all)
       TARGETS+=("$1")
       shift
       ;;
@@ -79,7 +81,7 @@ fi
 RESOLVED_TARGETS=()
 for t in "${TARGETS[@]}"; do
   if [[ "$t" == "all" ]]; then
-    RESOLVED_TARGETS=("claude" "codex" "antigravity" "copilot")
+    RESOLVED_TARGETS=("claude" "codex" "antigravity" "copilot" "cursor" "windsurf")
     break
   else
     RESOLVED_TARGETS+=("$t")
@@ -96,6 +98,14 @@ install_to_dir() {
   cp -R "$SCRIPT_DIR/references" "$dest/references"
   cp -R "$SCRIPT_DIR/scripts" "$dest/scripts"
   chmod +x "$dest/scripts/"*.mjs 2>/dev/null || true
+
+  local ver="${ZEDEV_SKILL_VERSION:-}"
+  if [[ -z "$ver" && -f "$SCRIPT_DIR/bin/zedev-skill" ]]; then
+    ver="$(sed -n 's/^VERSION="\${ZEDEV_SKILL_VERSION:-\([^}]*\)}"/\1/p' "$SCRIPT_DIR/bin/zedev-skill" | head -n 1)"
+  fi
+  if [[ -n "$ver" ]]; then
+    printf '%s\n' "$ver" > "$dest/.zedev-version"
+  fi
 
   echo "Installed ${SKILL_NAME} for ${label} -> ${dest}"
 }
@@ -141,6 +151,20 @@ for target in "${RESOLVED_TARGETS[@]}"; do
         DEST="$HOME/.copilot/skills/$SKILL_NAME"
       else
         DEST="$PROJECT_DIR/.github/skills/$SKILL_NAME"
+      fi
+      ;;
+    cursor)
+      if [[ "$SCOPE" == "global" ]]; then
+        DEST="$HOME/.cursor/skills/$SKILL_NAME"
+      else
+        DEST="$PROJECT_DIR/.cursor/skills/$SKILL_NAME"
+      fi
+      ;;
+    windsurf)
+      if [[ "$SCOPE" == "global" ]]; then
+        DEST="$HOME/.codeium/windsurf/skills/$SKILL_NAME"
+      else
+        DEST="$PROJECT_DIR/.windsurf/skills/$SKILL_NAME"
       fi
       ;;
   esac

@@ -392,3 +392,29 @@ test("runAudit supports .zedevrc.json disabledRules, inline zedev-ignore, and --
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("runAudit avoids false positives on test/fixture files, .env.example, safe URLs, and tagged sql", () => {
+  const dir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { express: "4.19.0" } }),
+    ".env.example": "STRIPE_SECRET_KEY=sk_live_example\n",
+    ".env.sample": "DATABASE_URL=postgres://localhost/app\n",
+    "__tests__/secrets.js": "const key = 'ghp_123456789012345678901234567890123456';\nconst copy = 'Lorem ipsum';\n",
+    "tests/fixture.js": "const pat = 'github_pat_1234567890abcdefghijklmnop';\n",
+    "src/app.test.ts": `const slack = '${["xoxb", "123456789012", "123456789012", "abcdefghijklmnop"].join("-")}';\n`,
+    "src/api.js": [
+      "const devUrl = 'http://localhost:3000/api';",
+      "const loopUrl = 'http://127.0.0.1:8080/health';",
+      "const ns = 'http://schemas.android.com/apk/res/android';",
+      "const svg = 'http://www.w3.org/2000/svg';",
+      "const rows = sql`SELECT * FROM users WHERE id = ${userId}`;",
+    ].join("\n"),
+  });
+
+  try {
+    const report = runAudit(dir);
+    assert.equal(report.summary.blockers, 0, `Unexpected blockers: ${JSON.stringify(report.findings)}`);
+    assert.equal(report.summary.warnings, 0, `Unexpected warnings: ${JSON.stringify(report.findings)}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

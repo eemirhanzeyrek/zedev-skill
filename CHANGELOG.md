@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-17
+
+### Added
+- **Cursor & Windsurf Support (`install.sh`, `bin/zedev-skill`)**: Added `cursor` and `windsurf` targets to `install.sh` (`all`, `--global`, `--project`, `--uninstall`) and `zedev-skill doctor`.
+- **Stale-Install Detection (`zedev-skill doctor`)**: `install.sh` now stamps `.zedev-version` into installed skill directories, and `zedev-skill doctor` flags `[STALE]` installations when the installed skill version differs from the CLI version.
+- **False-Positive Protection Tests (`tests/audit.test.mjs`)**: Added unit tests verifying zero false positives for test/fixture directories, `.env.example`/`.env.sample`, safe `localhost`/`127.0.0.1`/XML namespace URLs, and parameterized `sql\`...\`` tagged templates.
+
 ## [1.9.0] - 2026-12-17
 
 ### Added

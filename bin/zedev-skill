@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-VERSION="${ZEDEV_SKILL_VERSION:-1.9.0}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.10.0}"
 
 usage() {
   cat <<EOF
@@ -13,7 +13,7 @@ Usage:
   zedev-skill <command> [options]
 
 Commands:
-  install [options] [targets...]     Install skill into AI agents (claude, codex, antigravity, copilot, all)
+  install [options] [targets...]     Install skill into AI agents (claude, codex, antigravity, copilot, cursor, windsurf, all)
   uninstall [options] [targets...]   Remove skill from AI agents
   detect [dir] [--json]              Detect project platforms and frameworks
   audit [dir] [flags]                Run deterministic App Store / Play / Web / Backend audit
@@ -46,15 +46,25 @@ run_doctor() {
     local name="$1"
     local dir="$2"
     if [[ -f "$dir/SKILL.md" ]]; then
-      echo "  [OK]   ${name} -> ${dir}"
+      if [[ -f "$dir/.zedev-version" ]]; then
+        local installed_ver
+        installed_ver="$(tr -d '[:space:]' < "$dir/.zedev-version")"
+        if [[ -n "$installed_ver" && "$installed_ver" != "$VERSION" ]]; then
+          echo "  [STALE] ${name} -> ${dir} (installed: ${installed_ver}, CLI: ${VERSION}; run 'zedev-skill install all' to update)"
+          return
+        fi
+      fi
+      echo "  [OK]    ${name} -> ${dir}"
     else
-      echo "  [ ]    ${name} (not installed at ${dir})"
+      echo "  [ ]     ${name} (not installed at ${dir})"
     fi
   }
   check_agent "Claude Code " "$HOME/.claude/skills/zedev-skill"
   check_agent "OpenAI Codex" "$HOME/.agents/skills/zedev-skill"
   check_agent "Antigravity " "$HOME/.gemini/antigravity/skills/zedev-skill"
   check_agent "Copilot     " "$HOME/.copilot/skills/zedev-skill"
+  check_agent "Cursor      " "$HOME/.cursor/skills/zedev-skill"
+  check_agent "Windsurf    " "$HOME/.codeium/windsurf/skills/zedev-skill"
 }
 
 case "${1:-}" in
