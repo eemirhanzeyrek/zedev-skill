@@ -8,7 +8,7 @@
 
 **Design, Build & Ship Without Rejections.**
 
-`zedev-skill` is a cross-agent, full-lifecycle product craft skill for **Codex**, **Claude Code**, **Antigravity**, and **GitHub Copilot**. It combines universal UI/UX design taste, clean engineering & security standards, and a deterministic **Pre-Flight Store & Web Launch Auditor** so you can catch App Store, Google Play, and web production blockers—and fix them—before shipping.
+`zedev-skill` is a cross-agent, full-lifecycle product craft skill for **Codex**, **Claude Code**, **Antigravity**, **GitHub Copilot**, **Cursor**, and **Windsurf**. It combines universal UI/UX design taste, clean engineering & security standards, and a deterministic **Pre-Flight Store & Web Launch Auditor** so you can catch App Store, Google Play, and web production blockers—and fix them—before shipping.
 
 ---
 
@@ -28,8 +28,8 @@
    - Guards against hardcoded secrets, insecure `http://`, unsafe storage, and client-side auth bypasses.
 3. **Pre-Flight Audit Mode (App Store & Google Play Rejection Shield)**
    - Runs a zero-dependency Node.js scanner (`scripts/preflight-audit.mjs`) across your codebase (0 LLM tokens for static scanning).
-   - Flags real store rejection triggers with exact policy codes: **Apple** (`ITMS-90683` missing permission usage descriptions vs. API usage, `Apple 1.2` UGC Report/Block, `Apple 2.1` placeholder copy / AppIcon / LaunchScreen, `Apple 2.3.10` Android/Play mentions, `Apple 3.1.1` external payment links & Restore Purchases, `Apple 3.1.2` EULA/Terms, `Apple 4.8` Sign in with Apple, `Apple 5.1.1(v)` Account Deletion, `Apple 5.1.2` ATT/IDFA, `PrivacyInfo.xcprivacy`), **Google Play** (`Play FGS` Android 14+ `foregroundServiceType`, `Play Package ID` `com.example.*`, `Play Signing` debug signing in release, `Play API 35`, `Play Android 12+` `android:exported`, `AD_ID` & `allowBackup`), and **Web** (`robots.txt`, Next.js/HTML metadata, secrets).
-   - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, and `.zedevignore`, then helps fix issues and re-verifies.
+   - Flags real store rejection triggers with exact policy codes: **Apple** (`ITMS-90683` missing permission usage descriptions vs. API usage, `ITMS-90717` PNG alpha, `Apple 1.2` UGC Report/Block, `Apple 2.1` placeholder copy / AppIcon / LaunchScreen, `Apple 2.3.10` Android/Play mentions, `Apple 3.1.1` external payment links & Restore Purchases, `Apple 3.1.2` EULA/Terms, `Apple 4.8` Sign in with Apple, `Apple 5.1.1(v)` Account Deletion, `Apple 5.1.2` ATT/IDFA, `PrivacyInfo.xcprivacy`), **Google Play** (`Play FGS` Android 14+ `foregroundServiceType`, `Play Package ID` `com.example.*`, `Play Signing` debug signing in release, `Play API 35`, `Play 16KB` native `.so` alignment, `Play Android 12+` `android:exported`, `AD_ID` & `allowBackup`), and **Web** (`robots.txt`, Next.js/HTML metadata, `Web Security` headers, secrets).
+   - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, `--sarif`, `.zedevignore`, `.zedevrc.json`, and inline `zedev-ignore` suppression, then helps fix issues and re-verifies.
 4. **Token-Efficient Execution (`references/token-efficiency.md`)**
    - Minimizes token burn via progressive disclosure, targeted reads, parallel turn batching, concise diffs/summaries, and 0-token script-first auditing (`--compact`).
 5. **Smart Subagent Orchestration (`references/orchestration.md`)**
@@ -77,6 +77,8 @@ chmod +x install.sh
 ./install.sh codex
 ./install.sh antigravity
 ./install.sh copilot
+./install.sh cursor
+./install.sh windsurf
 ```
 
 #### Install Into a Specific Project Only
@@ -98,6 +100,8 @@ chmod +x install.sh
 | **OpenAI Codex** | `~/.agents/skills/zedev-skill` | `./.agents/skills/zedev-skill` |
 | **Google Antigravity** | `~/.gemini/antigravity/skills/zedev-skill` | `./.agents/skills/zedev-skill` |
 | **GitHub Copilot** | `~/.copilot/skills/zedev-skill` | `./.github/skills/zedev-skill` |
+| **Cursor** | `~/.cursor/skills/zedev-skill` | `./.cursor/skills/zedev-skill` |
+| **Windsurf** | `~/.codeium/windsurf/skills/zedev-skill` | `./.windsurf/skills/zedev-skill` |
 
 ---
 
@@ -120,10 +124,11 @@ node scripts/detect-project.mjs /path/to/your-app
 # Run the deterministic pre-flight audit
 node scripts/preflight-audit.mjs /path/to/your-app
 
-# Export as ultra-compact (lowest token usage), Markdown (PRs), or JSON
+# Export as ultra-compact (lowest token usage), Markdown (PRs), JSON, or SARIF (GitHub Code Scanning)
 node scripts/preflight-audit.mjs /path/to/your-app --compact
 node scripts/preflight-audit.mjs /path/to/your-app --markdown
 node scripts/preflight-audit.mjs /path/to/your-app --json
+node scripts/preflight-audit.mjs /path/to/your-app --sarif
 
 # Filter by platform or enforce strict mode in CI (fail on warnings too)
 node scripts/preflight-audit.mjs /path/to/your-app --platform ios,android --strict
@@ -151,14 +156,19 @@ Summary:    3 BLOCKER | 2 WARNING | 1 POLISH
    -> Fix: Both Apple (Guideline 5.1.1(v)) and Google Play require an in-app Account Deletion option if users can create accounts.
 ```
 
-#### Ignoring Specific Paths (`.zedevignore`)
+#### Suppressing Paths & Rules (`.zedevignore`, `.zedevrc.json`, `zedev-ignore`)
 
-Create a `.zedevignore` file in your project root (one path or wildcard pattern per line) to skip intentional demo/fixture files:
+Create a `.zedevignore` file in your project root (one path or wildcard pattern per line) to skip intentional demo/fixture files, `.zedevrc.json` to disable specific rules project-wide, or `// zedev-ignore: <RULE>` inline:
 
 ```gitignore
-# Skip demo fixtures
+# .zedevignore — skip demo fixtures
 src/demo/
 *.fixture.ts
+```
+
+```json
+// .zedevrc.json — disable specific rules
+{ "disabledRules": ["Web Security"] }
 ```
 
 ---
@@ -198,10 +208,13 @@ zedev-skill/
 │       ├── ios-app-store.md        # App Store Review Guidelines & rejection blockers
 │       ├── google-play.md          # Google Play policy & technical requirements
 │       ├── web-launch.md           # SEO, metadata, Core Web Vitals & security headers
+│       ├── desktop-launch.md       # Electron/Tauri signing, notarization & security
+│       ├── backend-launch.md       # Auth, rate limits, health checks & migrations
 │       └── compliance-legal.md     # Account deletion, Privacy Policy, IAP, UGC & AI rules
 ├── scripts/
 │   ├── detect-project.mjs          # Zero-dependency project/platform detector
-│   └── preflight-audit.mjs         # Zero-dependency static pre-flight scanner
+│   ├── preflight-audit.mjs         # Zero-dependency static pre-flight scanner
+│   └── audits/                     # Modular platform & security audit rules
 └── tests/
     └── audit.test.mjs              # Zero-dependency node:test verification suite
 ```
