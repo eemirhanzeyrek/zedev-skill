@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-17
+
+### Added
+- **Android 16 KB Page Size Check (`Play 16KB`)**: Flags native `.so` (`jniLibs`) and `externalNativeBuild` / `CMakeLists.txt` projects to verify 16 KB ELF alignment (NDK r27+ / AGP 8.5.1+) for Android 15+ devices.
+- **Web Security Headers Check (`Web Security`)**: Inspects `next.config.(js|mjs|ts|cjs)` and `vercel.json` for baseline security headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`).
+
+### Changed
+- **Modular Audit Engine (`scripts/audits/`)**: Split `scripts/preflight-audit.mjs` into cohesive platform/domain modules (`common.mjs`, `source-scan.mjs`, `ios.mjs`, `android.mjs`, `mobile-compliance.mjs`, `web.mjs`) with zero behavior regressions.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added

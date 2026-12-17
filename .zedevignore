@@ -1,2 +1,3 @@
 # Ignore the auditor's own rule definitions/error messages during self-audit
 scripts/preflight-audit.mjs
+scripts/audits/

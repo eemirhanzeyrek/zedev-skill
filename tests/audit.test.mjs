@@ -314,3 +314,47 @@ test("hasPngAlpha and runAudit detect ITMS-90717 PNG alpha, mic/ble/contacts, ba
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("runAudit detects Android cleartext/16KB native libs and Web security headers", () => {
+  const androidDir = makeTempProject({
+    "android/app/src/main/AndroidManifest.xml": `<manifest package="com.acme.app">
+  <application android:usesCleartextTraffic="true"></application>
+</manifest>`,
+    "android/app/src/main/jniLibs/arm64-v8a/libnative.so": "ELF",
+    "android/app/build.gradle": `android { defaultConfig { targetSdk 35 applicationId "com.acme.app" } }`,
+  });
+
+  const webBadDir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { next: "14.2.0", react: "18.2.0" } }),
+    "next.config.mjs": `export default { reactStrictMode: true };`,
+  });
+
+  const webGoodDir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { next: "14.2.0", react: "18.2.0" } }),
+    "vercel.json": JSON.stringify({
+      headers: [{ source: "/(.*)", headers: [{ key: "Strict-Transport-Security", value: "max-age=63072000" }] }],
+    }),
+    "public/robots.txt": "User-agent: *\nAllow: /\n",
+    "public/sitemap.xml": "<urlset></urlset>",
+  });
+
+  try {
+    const androidReport = runAudit(androidDir);
+    const androidRules = new Set(androidReport.findings.map((f) => f.rule).filter(Boolean));
+    assert.ok(androidRules.has("Play Security"), "Expected Play Security for usesCleartextTraffic=true");
+    assert.ok(androidRules.has("Play 16KB"), "Expected Play 16KB for native .so in jniLibs");
+
+    const webBadReport = runAudit(webBadDir);
+    const webBadRules = new Set(webBadReport.findings.map((f) => f.rule).filter(Boolean));
+    assert.ok(webBadRules.has("Web Security"), "Expected Web Security for next.config.mjs without headers");
+    assert.ok(webBadRules.has("Web SEO"), "Expected Web SEO for missing robots.txt / sitemap.xml");
+
+    const webGoodReport = runAudit(webGoodDir);
+    const webGoodRules = new Set(webGoodReport.findings.map((f) => f.rule).filter(Boolean));
+    assert.ok(!webGoodRules.has("Web Security"), "Did not expect Web Security when HSTS header is configured");
+  } finally {
+    fs.rmSync(androidDir, { recursive: true, force: true });
+    fs.rmSync(webBadDir, { recursive: true, force: true });
+    fs.rmSync(webGoodDir, { recursive: true, force: true });
+  }
+});
