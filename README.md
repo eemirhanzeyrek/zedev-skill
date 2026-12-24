@@ -30,8 +30,8 @@
    - Runs a zero-dependency Node.js scanner (`scripts/preflight-audit.mjs`) across your codebase (0 LLM tokens for static scanning).
    - Flags real store rejection triggers with exact policy codes: **Apple** (`ITMS-90683` missing permission usage descriptions vs. API usage, `ITMS-90717` PNG alpha, `Apple 1.2` UGC Report/Block, `Apple 2.1` placeholder copy / AppIcon / LaunchScreen, `Apple 2.3.10` Android/Play mentions, `Apple 3.1.1` external payment links & Restore Purchases, `Apple 3.1.2` EULA/Terms, `Apple 4.8` Sign in with Apple, `Apple 5.1.1(v)` Account Deletion, `Apple 5.1.2` ATT/IDFA, `PrivacyInfo.xcprivacy`), **Google Play** (`Play FGS` Android 14+ `foregroundServiceType`, `Play Package ID` `com.example.*`, `Play Signing` debug signing in release, `Play API 35`, `Play 16KB` native `.so` alignment, `Play Android 12+` `android:exported`, `AD_ID` & `allowBackup`), and **Web** (`robots.txt`, Next.js/HTML metadata, `Web Security` headers, secrets).
    - Groups findings into `BLOCKER`, `WARNING`, and `POLISH`, supports `--compact` (ultra-low-token output), `--markdown`, `--json`, `--sarif`, `.zedevignore`, `.zedevrc.json`, and inline `zedev-ignore` suppression, then helps fix issues and re-verifies.
-4. **Token-Efficient Execution (`references/token-efficiency.md`)**
-   - Minimizes token burn via progressive disclosure, targeted reads, parallel turn batching, concise diffs/summaries, and 0-token script-first auditing (`--compact`).
+4. **Token-Efficient Execution & Quota Protection (`references/token-efficiency.md`)**
+   - Minimizes 5-hour and weekly quota burn via progressive disclosure, 0-token repo maps (`context-pack.mjs`), 0-token session handoffs (`handoff.mjs`), model & effort routing, parallel turn batching, diff-only reads, and script-first auditing (`--compact`).
 5. **Smart Subagent Orchestration (`references/orchestration.md`)**
    - Automatically stays single-agent for light/medium tasks (saving tokens), and scales up to an **Orchestrator → 2–4 Parallel Workers → Main Agent Review & Integration Gate** for heavy multi-module tasks, with disjoint file ownership, role-scoped context, and graceful sequential fallback on agents without subagent support.
 
@@ -219,6 +219,8 @@ zedev-skill/
 │       └── compliance-legal.md     # Account deletion, Privacy Policy, IAP, UGC & AI rules
 ├── scripts/
 │   ├── detect-project.mjs          # Zero-dependency project/platform detector
+│   ├── context-pack.mjs            # Zero-dependency compact repo map (~150-300 tokens)
+│   ├── handoff.mjs                 # Zero-dependency git session handoff summary
 │   ├── preflight-audit.mjs         # Zero-dependency static pre-flight scanner
 │   └── audits/                     # Modular platform & security audit rules
 └── tests/
