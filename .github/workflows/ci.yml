@@ -21,7 +21,10 @@ jobs:
       - name: Check script syntax
         run: |
           node --check scripts/detect-project.mjs
+          node --check scripts/context-pack.mjs
+          node --check scripts/handoff.mjs
           node --check scripts/preflight-audit.mjs
+          for f in scripts/audits/*.mjs; do node --check "$f"; done
           bash -n install.sh
           bash -n bin/zedev-skill
 

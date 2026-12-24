@@ -4,6 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectProject } from "../scripts/detect-project.mjs";
+import { generateContextPack, formatContextPack } from "../scripts/context-pack.mjs";
+import { generateHandoff, formatHandoff } from "../scripts/handoff.mjs";
 import { runAudit, hasPngAlpha, formatMarkdownReport, formatCompactReport, formatSarifReport } from "../scripts/preflight-audit.mjs";
 
 function makeTempProject(files) {
@@ -414,6 +416,37 @@ test("runAudit avoids false positives on test/fixture files, .env.example, safe 
     const report = runAudit(dir);
     assert.equal(report.summary.blockers, 0, `Unexpected blockers: ${JSON.stringify(report.findings)}`);
     assert.equal(report.summary.warnings, 0, `Unexpected warnings: ${JSON.stringify(report.findings)}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("generateContextPack and generateHandoff produce compact zero-token summaries", () => {
+  const dir = makeTempProject({
+    "package.json": JSON.stringify({
+      name: "demo-saas",
+      scripts: { dev: "next dev", test: "vitest" },
+      dependencies: { next: "14.2.0", react: "18.2.0", zod: "3.23.0" },
+    }),
+    "src/app/layout.tsx": "export default function Layout() { return null; }",
+    "src/app/page.tsx": "export default function Page() { return null; }",
+    "node_modules/ignored/index.js": "module.exports = {};",
+  });
+
+  try {
+    const pack = generateContextPack(dir);
+    assert.equal(pack.packageName, "demo-saas");
+    assert.ok(pack.scripts.includes("dev"));
+    assert.ok(pack.keyDeps.includes("next"));
+    assert.ok(pack.entryPoints.includes("src/app/page.tsx"));
+    const formattedPack = formatContextPack(pack);
+    assert.ok(formattedPack.includes("PROJECT: demo-saas"));
+    assert.ok(!formattedPack.includes("node_modules"));
+
+    const handoff = generateHandoff(dir);
+    assert.equal(handoff.isGit, false);
+    const formattedHandoff = formatHandoff(handoff);
+    assert.ok(formattedHandoff.includes("HANDOFF"));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

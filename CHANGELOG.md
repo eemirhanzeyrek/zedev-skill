@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-24
+
+### Added
+- **Zero-Token Repo Map (`scripts/context-pack.mjs` / `zedev-skill map`)**: Generates a compact ~150–300 token project overview (platforms, frameworks, scripts, key dependencies, entry points, and pruned directory tree) so AI agents stop reading dozens of files just to orient themselves.
+- **Zero-Token Session Handoff (`scripts/handoff.mjs` / `zedev-skill handoff`)**: Outputs a crisp git-based snapshot (`branch`, working tree status, `diff --stat`, recent commits) so users can compact or start a fresh chat without re-sending long history.
+- **Quota Protection Protocol (`references/token-efficiency.md`)**: Added **Model & Effort Routing** guidance (light/fast models for routine work vs. primary models for complex tasks), diff-only inspection, noisy-log trimming, and `handoff.mjs` session hygiene to stretch 5-hour and weekly AI quotas.
+
 ## [1.10.0] - 2026-12-17
 
 ### Added

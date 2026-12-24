@@ -10,9 +10,11 @@ AI coding agents re-send conversation history on every turn, and reading large f
 - Always run the local zero-dependency scripts first:
   ```bash
   node <skill-dir>/scripts/detect-project.mjs [project-root]
+  node <skill-dir>/scripts/context-pack.mjs [project-root]
   node <skill-dir>/scripts/preflight-audit.mjs [project-root] --compact
   ```
-- Only open the specific files and line ranges flagged by the scanner.
+- Run `context-pack.mjs` once at the start of an unfamiliar repo instead of reading 15–20 files just to learn the folder structure and entry points (~150–300 tokens).
+- Only open the specific files and line ranges flagged by the scanner or repo map.
 
 ---
 
@@ -40,6 +42,21 @@ AI coding agents re-send conversation history on every turn, and reading large f
 
 ---
 
-## 5. Long-Session Context Hygiene
+## 5. Model & Effort Routing (Protect 5-Hour & Weekly Quotas)
 
-- If a conversation grows very long across unrelated features, proactively offer a crisp **5-bullet handoff summary** (current state, key files, remaining tasks) so the user can compact or start a fresh low-token session without losing momentum.
+- Match model weight to task complexity—do not spend heavy/reasoning quota on routine work:
+  - **Light / fast model (low effort):** file search, repo summaries, small CSS/copy edits, boilerplate, running tests, formatting.
+  - **Primary / strong model (medium–high effort):** architecture, tricky bugs, auth/security, payments/IAP, multi-file refactors.
+- When delegating to subagents, assign read-only research/search workers to a lighter model.
+
+---
+
+## 6. Long-Session Context Hygiene (Zero-Token Handoff)
+
+- Every new turn re-sends prior history—late-session messages can cost **5–10×** more quota than early ones.
+- After completing an unrelated feature or when the thread gets long, run:
+  ```bash
+  node <skill-dir>/scripts/handoff.mjs [project-root]
+  ```
+  and proactively suggest compacting or starting a fresh session with that crisp snapshot so the user stretches their 5-hour and weekly quota without losing momentum.
+- Prefer **diff-only inspection** (`git diff --stat`, targeted `git diff <file>`) and trim noisy command outputs (`| tail -n 30`) so passing test/install logs do not bloat context.

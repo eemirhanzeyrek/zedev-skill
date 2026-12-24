@@ -121,6 +121,12 @@ Both scripts require **Node.js 18+** and have **zero external dependencies**:
 # Detect project platforms and recommended reference modules
 node scripts/detect-project.mjs /path/to/your-app
 
+# Generate a compact 0-token repo map (cuts orientation token burn)
+node scripts/context-pack.mjs /path/to/your-app
+
+# Generate a 0-token git handoff snapshot before compacting / starting a new chat
+node scripts/handoff.mjs /path/to/your-app
+
 # Run the deterministic pre-flight audit
 node scripts/preflight-audit.mjs /path/to/your-app
 
