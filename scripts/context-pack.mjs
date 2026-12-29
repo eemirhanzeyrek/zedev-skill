@@ -77,6 +77,79 @@ function collectEntryPoints(dir, root, collector = [], maxItems = 25) {
   return collector;
 }
 
+function parseNonJsManifest(root) {
+  // Flutter: pubspec.yaml
+  const pubspecPath = path.join(root, "pubspec.yaml");
+  if (fs.existsSync(pubspecPath)) {
+    const content = fs.readFileSync(pubspecPath, "utf8");
+    const nameMatch = content.match(/^name:\s*([^\s#]+)/m);
+    const deps = [];
+    const depBlock = content.match(/^dependencies:\s*\n((?:[ \t]+.*\n?)*)/m);
+    if (depBlock) {
+      for (const line of depBlock[1].split(/\r?\n/)) {
+        const m = line.match(/^  ([a-zA-Z0-9_]+)\s*:/);
+        if (m && m[1] !== "flutter" && m[1] !== "sdk") deps.push(m[1]);
+        if (deps.length >= 12) break;
+      }
+    }
+    return { name: nameMatch?.[1] || null, deps };
+  }
+
+  // Rust: Cargo.toml
+  const cargoPath = path.join(root, "Cargo.toml");
+  if (fs.existsSync(cargoPath)) {
+    const content = fs.readFileSync(cargoPath, "utf8");
+    const pkgBlock = content.match(/\[package\]([\s\S]*?)(?:\n\[|$)/);
+    const nameMatch = pkgBlock?.[1].match(/^name\s*=\s*"([^"]+)"/m);
+    const deps = [];
+    const depBlock = content.match(/\[dependencies\]([\s\S]*?)(?:\n\[|$)/);
+    if (depBlock) {
+      for (const line of depBlock[1].split(/\r?\n/)) {
+        const m = line.match(/^([a-zA-Z0-9_-]+)\s*=/);
+        if (m) deps.push(m[1]);
+        if (deps.length >= 12) break;
+      }
+    }
+    return { name: nameMatch?.[1] || null, deps };
+  }
+
+  // Python: pyproject.toml
+  const pyPath = path.join(root, "pyproject.toml");
+  if (fs.existsSync(pyPath)) {
+    const content = fs.readFileSync(pyPath, "utf8");
+    const nameMatch = content.match(/^name\s*=\s*["']([^"']+)["']/m);
+    const deps = [];
+    const depArr = content.match(/^dependencies\s*=\s*\[([\s\S]*?)\]/m);
+    if (depArr) {
+      const itemRe = /["']([a-zA-Z0-9_.-]+)/g;
+      let m;
+      while ((m = itemRe.exec(depArr[1])) !== null && deps.length < 12) {
+        deps.push(m[1]);
+      }
+    }
+    return { name: nameMatch?.[1] || null, deps };
+  }
+
+  // Go: go.mod
+  const goPath = path.join(root, "go.mod");
+  if (fs.existsSync(goPath)) {
+    const content = fs.readFileSync(goPath, "utf8");
+    const modMatch = content.match(/^module\s+(\S+)/m);
+    const deps = [];
+    const reqBlock = content.match(/^require\s*\(([\s\S]*?)\)/m);
+    if (reqBlock) {
+      for (const line of reqBlock[1].split(/\r?\n/)) {
+        const m = line.trim().match(/^([^\s/]+(?:\/[^\s]+)?)\s+v/);
+        if (m) deps.push(m[1]);
+        if (deps.length >= 12) break;
+      }
+    }
+    return { name: modMatch?.[1] || null, deps };
+  }
+
+  return { name: null, deps: [] };
+}
+
 export function generateContextPack(rootDir = process.cwd(), options = {}) {
   const maxDepth = options.maxDepth ?? 3;
   const maxEntries = options.maxEntries ?? 60;
@@ -84,19 +157,22 @@ export function generateContextPack(rootDir = process.cwd(), options = {}) {
   const root = detection.root;
 
   const pkg = safeReadJson(path.join(root, "package.json"));
+  const fallback = !pkg ? parseNonJsManifest(root) : { name: null, deps: [] };
   const scripts = pkg?.scripts ? Object.keys(pkg.scripts).slice(0, 12) : [];
   const deps = [
     ...Object.keys(pkg?.dependencies || {}),
     ...Object.keys(pkg?.devDependencies || {}),
   ];
 
-  const keyDeps = deps
-    .filter((d) =>
-      /^(react|react-native|expo|next|vue|nuxt|svelte|astro|express|fastify|hono|nestjs|prisma|drizzle|supabase|firebase|tailwind|zod|typescript|vitest|jest)/i.test(
-        d
-      )
-    )
-    .slice(0, 12);
+  const keyDeps = pkg
+    ? deps
+        .filter((d) =>
+          /^(react|react-native|expo|next|vue|nuxt|svelte|astro|express|fastify|hono|nestjs|prisma|drizzle|supabase|firebase|tailwind|zod|typescript|vitest|jest)/i.test(
+            d
+          )
+        )
+        .slice(0, 12)
+    : fallback.deps;
 
   const treeState = { count: 0, truncated: false };
   const treeLines = buildTree(root, root, 0, maxDepth, maxEntries, treeState);
@@ -106,7 +182,7 @@ export function generateContextPack(rootDir = process.cwd(), options = {}) {
     root,
     platforms: detection.platforms,
     frameworks: detection.frameworks,
-    packageName: pkg?.name || path.basename(root),
+    packageName: pkg?.name || fallback.name || path.basename(root),
     scripts,
     keyDeps,
     entryPoints,
@@ -143,8 +219,24 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain) {
   const args = process.argv.slice(2);
   const jsonFlag = args.includes("--json");
-  const targetDir = args.find((a) => !a.startsWith("-")) || process.cwd();
-  const pack = generateContextPack(targetDir);
+  let maxDepth = 3;
+  let maxEntries = 60;
+  let targetDir = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--max-depth" && args[i + 1]) {
+      maxDepth = parseInt(args[++i], 10) || 3;
+    } else if (a.startsWith("--max-depth=")) {
+      maxDepth = parseInt(a.slice("--max-depth=".length), 10) || 3;
+    } else if (a === "--max-entries" && args[i + 1]) {
+      maxEntries = parseInt(args[++i], 10) || 60;
+    } else if (a.startsWith("--max-entries=")) {
+      maxEntries = parseInt(a.slice("--max-entries=".length), 10) || 60;
+    } else if (!a.startsWith("-") && !targetDir) {
+      targetDir = a;
+    }
+  }
+  const pack = generateContextPack(targetDir || process.cwd(), { maxDepth, maxEntries });
   if (jsonFlag) {
     console.log(JSON.stringify(pack, null, 2));
   } else {

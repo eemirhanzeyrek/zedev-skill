@@ -6,6 +6,7 @@ import path from "node:path";
 import { detectProject } from "../scripts/detect-project.mjs";
 import { generateContextPack, formatContextPack } from "../scripts/context-pack.mjs";
 import { generateHandoff, formatHandoff } from "../scripts/handoff.mjs";
+import { initProjectConfig } from "../scripts/init-config.mjs";
 import { runAudit, hasPngAlpha, formatMarkdownReport, formatCompactReport, formatSarifReport } from "../scripts/preflight-audit.mjs";
 
 function makeTempProject(files) {
@@ -449,5 +450,73 @@ test("generateContextPack and generateHandoff produce compact zero-token summari
     assert.ok(formattedHandoff.includes("HANDOFF"));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("v1.12.0: desktop auditor, TLS/randomness, multi-lang context-pack, handoff flags & init-config", () => {
+  // Desktop Electron + Tauri
+  const desktopDir = makeTempProject({
+    "package.json": JSON.stringify({ devDependencies: { electron: "^31.0.0" } }),
+    "main.js": `const win = new BrowserWindow({ webPreferences: { nodeIntegration: true, contextIsolation: false, webSecurity: false, sandbox: false } });`,
+    "src-tauri/tauri.conf.json": JSON.stringify({ app: { security: { csp: null } } }),
+  });
+
+  // Backend TLS + Math.random
+  const backendDir = makeTempProject({
+    "package.json": JSON.stringify({ dependencies: { express: "^4.19.0" } }),
+    "src/server.js": [
+      "const agent = new https.Agent({ rejectUnauthorized: false });",
+      "const otpToken = String(Math.random()).slice(2, 8);",
+    ].join("\n"),
+  });
+
+  // Non-JS manifests for context-pack
+  const flutterDir = makeTempProject({
+    "pubspec.yaml": "name: my_flutter_app\ndependencies:\n  flutter:\n    sdk: flutter\n  provider: ^6.1.0\n  http: ^1.2.0\n",
+  });
+  const rustDir = makeTempProject({
+    "Cargo.toml": '[package]\nname = "my_rust_app"\n\n[dependencies]\ntokio = "1"\nserde = "1"\n',
+  });
+
+  try {
+    const desktopReport = runAudit(desktopDir);
+    const desktopMsgs = desktopReport.findings.map((f) => f.message);
+    assert.ok(desktopMsgs.some((m) => m.includes("nodeIntegration: true")));
+    assert.ok(desktopMsgs.some((m) => m.includes("contextIsolation: false")));
+    assert.ok(desktopMsgs.some((m) => m.includes("webSecurity: false")));
+    assert.ok(desktopMsgs.some((m) => m.includes("sandbox: false")));
+    assert.ok(desktopMsgs.some((m) => m.includes("Tauri Content-Security-Policy")));
+
+    const backendReport = runAudit(backendDir);
+    const backendMsgs = backendReport.findings.map((f) => f.message);
+    assert.ok(backendMsgs.some((m) => m.includes("TLS certificate verification is disabled")));
+    assert.ok(backendMsgs.some((m) => m.includes("Insecure Math.random()")));
+
+    const flutterPack = generateContextPack(flutterDir);
+    assert.equal(flutterPack.packageName, "my_flutter_app");
+    assert.ok(flutterPack.keyDeps.includes("provider"));
+    assert.ok(flutterPack.keyDeps.includes("http"));
+
+    const rustPack = generateContextPack(rustDir);
+    assert.equal(rustPack.packageName, "my_rust_app");
+    assert.ok(rustPack.keyDeps.includes("tokio"));
+    assert.ok(rustPack.keyDeps.includes("serde"));
+
+    const handoff = generateHandoff(backendDir, { note: "auth in progress", includeAudit: true });
+    const handoffText = formatHandoff(handoff);
+    assert.ok(handoffText.includes("Note: auth in progress"));
+    assert.ok(handoffText.includes("Audit:"));
+
+    const init1 = initProjectConfig(flutterDir);
+    assert.deepEqual(init1.created.sort(), [".zedevignore", ".zedevrc.json"]);
+    const init2 = initProjectConfig(flutterDir);
+    assert.deepEqual(init2.skipped.sort(), [".zedevignore", ".zedevrc.json"]);
+    const init3 = initProjectConfig(flutterDir, { force: true });
+    assert.deepEqual(init3.created.sort(), [".zedevignore", ".zedevrc.json"]);
+  } finally {
+    fs.rmSync(desktopDir, { recursive: true, force: true });
+    fs.rmSync(backendDir, { recursive: true, force: true });
+    fs.rmSync(flutterDir, { recursive: true, force: true });
+    fs.rmSync(rustDir, { recursive: true, force: true });
   }
 });

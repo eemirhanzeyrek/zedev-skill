@@ -14,6 +14,7 @@ import { auditIos } from "./audits/ios.mjs";
 import { auditAndroid } from "./audits/android.mjs";
 import { auditMobileCompliance } from "./audits/mobile-compliance.mjs";
 import { auditWeb } from "./audits/web.mjs";
+import { auditDesktop } from "./audits/desktop.mjs";
 
 export { hasPngAlpha };
 
@@ -82,6 +83,7 @@ export function runAudit(rootDir, options = {}) {
   auditAndroid(ctx);
   auditMobileCompliance(ctx);
   auditWeb(ctx);
+  auditDesktop(ctx);
 
   const order = { BLOCKER: 0, WARNING: 1, POLISH: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);

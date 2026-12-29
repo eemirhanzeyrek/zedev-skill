@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="${ZEDEV_SKILL_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-VERSION="${ZEDEV_SKILL_VERSION:-1.11.0}"
+VERSION="${ZEDEV_SKILL_VERSION:-1.12.0}"
 
 usage() {
   cat <<EOF
@@ -15,9 +15,10 @@ Usage:
 Commands:
   install [options] [targets...]     Install skill into AI agents (claude, codex, antigravity, copilot, cursor, windsurf, all)
   uninstall [options] [targets...]   Remove skill from AI agents
+  init [dir] [--force]               Create .zedevignore and .zedevrc.json templates
   detect [dir] [--json]              Detect project platforms and frameworks
   map [dir] [--json]                 Print a compact 0-token repo map (context-pack)
-  handoff [dir] [--json]             Generate a 0-token session handoff snapshot
+  handoff [dir] [--note] [--audit]   Generate a 0-token session handoff snapshot
   audit [dir] [flags]                Run deterministic App Store / Play / Web / Backend audit
                                      Flags: --compact, --markdown, --json, --sarif, --platform <list>, --strict
   doctor                             Check Node.js version and installed AI agent skill paths
@@ -88,6 +89,10 @@ case "${1:-}" in
   uninstall)
     shift
     exec "$SKILL_DIR/install.sh" --uninstall "$@"
+    ;;
+  init)
+    shift
+    exec node "$SKILL_DIR/scripts/init-config.mjs" "$@"
     ;;
   detect)
     shift

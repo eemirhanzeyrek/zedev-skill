@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-29
+
+### Added
+- **Desktop Static Auditor (`scripts/audits/desktop.mjs`)**: Flags Electron (`nodeIntegration: true`, `contextIsolation: false`, `webSecurity: false`, `sandbox: false`) and Tauri (`csp: null`, wildcard allowlist scopes) security issues under `Desktop Security`.
+- **TLS & Insecure Randomness Checks (`scripts/audits/source-scan.mjs`)**: Flags disabled TLS verification (`rejectUnauthorized: false` / `NODE_TLS_REJECT_UNAUTHORIZED=0`) as `BLOCKER` (`TLS`) and `Math.random()` used for security-sensitive values (`token`, `secret`, `otp`, `password`, `session`, `nonce`) as `WARNING` (`Backend Auth`).
+- **Multi-Language `context-pack.mjs`**: Added zero-dependency manifest parsing for Flutter (`pubspec.yaml`), Rust (`Cargo.toml`), Python (`pyproject.toml`), and Go (`go.mod`), plus `--max-depth` and `--max-entries` flags.
+- **`handoff.mjs` Context Flags**: Added `--note <text>` and `--audit` flags to include a concise task note and one-line audit summary in session handoff snapshots.
+- **`zedev-skill init` (`scripts/init-config.mjs`)**: Generates clean `.zedevignore` and `.zedevrc.json` templates tailored to the detected project (supports `--force`).
+
 ## [1.11.0] - 2026-12-24
 
 ### Added

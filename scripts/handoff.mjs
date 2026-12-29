@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runAudit } from "./preflight-audit.mjs";
 
 function runGit(root, args) {
   try {
@@ -21,8 +22,10 @@ function runGit(root, args) {
   }
 }
 
-export function generateHandoff(rootDir = process.cwd()) {
+export function generateHandoff(rootDir = process.cwd(), options = {}) {
   const root = path.resolve(rootDir);
+  const note = options.note || null;
+  const auditSummary = options.includeAudit ? runAudit(root).summary : null;
   const branch = runGit(root, ["rev-parse", "--abbrev-ref", "HEAD"]);
   const isGit = Boolean(branch);
 
@@ -34,6 +37,8 @@ export function generateHandoff(rootDir = process.cwd()) {
       status: [],
       diffStat: "",
       recentCommits: [],
+      note,
+      auditSummary,
     };
   }
 
@@ -50,18 +55,33 @@ export function generateHandoff(rootDir = process.cwd()) {
     status,
     diffStat,
     recentCommits,
+    note,
+    auditSummary,
   };
 }
 
 export function formatHandoff(info) {
+  const extras = [];
+  if (info.note) extras.push(`- Note: ${info.note}`);
+  if (info.auditSummary) {
+    extras.push(
+      `- Audit: ${info.auditSummary.blockers} BLOCKER · ${info.auditSummary.warnings} WARNING · ${info.auditSummary.polish} POLISH`
+    );
+  }
+
   if (!info.isGit) {
-    return `HANDOFF (${path.basename(info.root)})\nGit repository not detected. Summarize your goal, edited files, and next step in 3 bullets.`;
+    return [
+      `HANDOFF (${path.basename(info.root)})`,
+      ...extras,
+      "Git repository not detected. Summarize your goal, edited files, and next step in 3 bullets.",
+    ].join("\n");
   }
 
   const lines = [
     `# Session Handoff — ${path.basename(info.root)}`,
     `- Branch: ${info.branch}`,
     `- Modified/Untracked: ${info.status.length === 0 ? "clean" : info.status.length}`,
+    ...extras,
   ];
 
   if (info.status.length) {
@@ -91,8 +111,20 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain) {
   const args = process.argv.slice(2);
   const jsonFlag = args.includes("--json");
-  const targetDir = args.find((a) => !a.startsWith("-")) || process.cwd();
-  const info = generateHandoff(targetDir);
+  const auditFlag = args.includes("--audit");
+  let note = null;
+  let targetDir = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--note" && args[i + 1]) {
+      note = args[++i];
+    } else if (a.startsWith("--note=")) {
+      note = a.slice("--note=".length);
+    } else if (!a.startsWith("-") && !targetDir) {
+      targetDir = a;
+    }
+  }
+  const info = generateHandoff(targetDir || process.cwd(), { note, includeAudit: auditFlag });
   if (jsonFlag) {
     console.log(JSON.stringify(info, null, 2));
   } else {

@@ -118,14 +118,17 @@ Once installed, simply prompt your agent naturally:
 Both scripts require **Node.js 18+** and have **zero external dependencies**:
 
 ```bash
+# Initialize .zedevignore and .zedevrc.json templates for your project
+zedev-skill init
+
 # Detect project platforms and recommended reference modules
 node scripts/detect-project.mjs /path/to/your-app
 
-# Generate a compact 0-token repo map (cuts orientation token burn)
+# Generate a compact 0-token repo map (JS/TS, Flutter, Rust, Python, Go)
 node scripts/context-pack.mjs /path/to/your-app
 
 # Generate a 0-token git handoff snapshot before compacting / starting a new chat
-node scripts/handoff.mjs /path/to/your-app
+node scripts/handoff.mjs /path/to/your-app --note "paywall done" --audit
 
 # Run the deterministic pre-flight audit
 node scripts/preflight-audit.mjs /path/to/your-app
@@ -221,6 +224,7 @@ zedev-skill/
 │   ├── detect-project.mjs          # Zero-dependency project/platform detector
 │   ├── context-pack.mjs            # Zero-dependency compact repo map (~150-300 tokens)
 │   ├── handoff.mjs                 # Zero-dependency git session handoff summary
+│   ├── init-config.mjs             # Zero-dependency .zedevignore / .zedevrc.json initializer
 │   ├── preflight-audit.mjs         # Zero-dependency static pre-flight scanner
 │   └── audits/                     # Modular platform & security audit rules
 └── tests/

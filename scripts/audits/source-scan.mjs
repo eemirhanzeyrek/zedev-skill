@@ -95,6 +95,20 @@ export function auditSourceAndSecrets(ctx) {
       );
     }
 
+    // Disabled TLS certificate verification
+    const tlsOffMatch = /\brejectUnauthorized\s*:\s*false\b|\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"`]?0['"`]?/.exec(content);
+    if (tlsOffMatch) {
+      add(
+        "BLOCKER",
+        "security",
+        "TLS certificate verification is disabled",
+        rPath,
+        findLineNumber(content, tlsOffMatch.index),
+        "Remove rejectUnauthorized: false / NODE_TLS_REJECT_UNAUTHORIZED=0 so HTTPS connections verify server certificates.",
+        "TLS"
+      );
+    }
+
     // Lorem ipsum placeholder
     const loremMatch = loremRegex.exec(content);
     if (loremMatch) {
@@ -249,6 +263,19 @@ export function auditSourceAndSecrets(ctx) {
           findLineNumber(content, sqliMatch.index),
           "Use parameterized queries or ORM bindings instead of template-literal interpolation to prevent SQL injection.",
           "Backend SQLi"
+        );
+      }
+
+      const weakRandMatch = /[^\n]*(?:token|secret|otp|password|session|nonce|key)[^\n]*Math\.random\s*\(|Math\.random\s*\([^\n]*(?:token|secret|otp|password|session|nonce|key)/i.exec(content);
+      if (weakRandMatch) {
+        add(
+          "WARNING",
+          "backend-security",
+          "Insecure Math.random() used for security-sensitive value",
+          rPath,
+          findLineNumber(content, weakRandMatch.index),
+          "Use crypto.randomBytes() or crypto.randomUUID() for tokens, OTPs, secrets, and nonces.",
+          "Backend Auth"
         );
       }
     }
